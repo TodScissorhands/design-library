@@ -1,6 +1,6 @@
 # Tilted match field: how to rebuild it
 
-Saved on 24 December 2026 for a later version of The Ball Game. Sasmit liked this work but parked it: the current goal is a flat 2D field. Nothing here is in the game yet.
+Archived 24 December 2026 for a later version of The Ball Game. The current version uses a flat 2D field, so none of this is in the game.
 
 Live copy: https://claude.ai/artifact/YUimh8SQ68FywqmzoFxYny (the files here work without it)
 
@@ -9,8 +9,8 @@ Live copy: https://claude.ai/artifact/YUimh8SQ68FywqmzoFxYny (the files here wor
 | File | What it is |
 |---|---|
 | `source/match-field-matte.html` | **Start here.** The final version: Crescents, Bodywork and Turntable, all matte |
-| `source/match-field-glossy.html` | The same fields with reflections and shiny streaks. Turned down as "too glossy and shiny". Crescents was called Lacquer |
-| `source/match-field-first-with-light-grass.html` | The first version, with a fourth field of glowing blades. Turned down as not cool |
+| `source/match-field-glossy.html` | The same fields with reflections and shiny streaks. Rejected for excessive gloss. Crescents was called Lacquer |
+| `source/match-field-first-with-light-grass.html` | The first version, with a fourth field of glowing blades. Rejected |
 | `pictures/` | Each matte field from above and tilted |
 
 Each source file is one complete page with no build step and no libraries. Open it in a browser that has WebGL 2. The font comes from Google Fonts and falls back to a system font offline.
@@ -123,10 +123,10 @@ Checked against `main` at commit `08053d9`. None of this has been tried.
 
 ## Decisions so far
 
-- The view is each player's own choice, on their own screen, even if one gives an advantage (Sasmit). Parked with the tilt.
-- Matte, not glossy (Sasmit).
+- The view is each player's own choice, on their own screen, even if one gives an advantage. Deferred with the tilted view.
+- Surfaces are matte, not glossy.
 - Open: which field, which light colour, which view players start on. Green matches the reference, but on the other pages it also means a win or a chosen option.
-- Even the matte fields felt like too much for normal play: patterns and glow distract from the ball (Sasmit). Quieten them before using them.
+- The matte fields are still too prominent for normal play: patterns and glow distract from the ball. Reduce both before use.
 
 ## Not tested
 

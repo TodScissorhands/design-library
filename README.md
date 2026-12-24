@@ -1,44 +1,84 @@
-# Sasmit's design library
+# Design Library
 
-Looks worth keeping, each with its rules, pictures, code and a starter page. Open [index.html](index.html) to browse it by eye.
+A collection of reusable interface designs. Each entry documents a design's rules, tokens, components and screens, and includes reference images, source code and a runnable starter page.
 
-| Design | In one line | Reach for it when | Notes |
-|---|---|---|---|
-| [Clio](designs/clio/DESIGN.md) | The document fills the window; one 24 px line and a keyboard palette do the rest, in brushed-metal colours | A tool or reader where the content matters most and people use the keyboard | Finished and in use |
-| [The Ball Game](designs/the-ball-game/DESIGN.md) | A black 3D football with cyan light, over a glowing hexagon wall that plays the Game of Life | A game or a playful product that needs one memorable object | Pages finished. Match screen still being designed |
+Open `index.html` in a browser for a visual overview.
 
-Saved 24 December 2026.
+## Designs
 
-## What each design folder holds
+| Design | Description | Suited to | Stack | Status |
+|---|---|---|---|---|
+| [Clio](designs/clio/DESIGN.md) | Document-first desktop interface: a 24 px status line, a keyboard command palette and ten metal colour ramps | Readers, editors, keyboard-driven tools | React, CSS, WebGL | Complete |
+| [The Ball Game](designs/the-ball-game/DESIGN.md) | Interactive 3D football over a hexagonal Game of Life background, with text set directly on the scene | Games, interactive products | TypeScript, CSS, WebGL | Match screen in progress |
 
-| Item | What it is for |
-|---|---|
-| `DESIGN.md` | The rules, colours, sizes and how to add a new page. **Read this first** |
-| `images/` | Pictures of the real app, with sample names and books |
-| `starter/` | A small page that already has the look. Open `index.html` in a browser; there is nothing to install |
-| `source/` | The original code, for anything the starter leaves out |
+## Repository structure
 
-## Using a design in a new project
+```
+.
+├── README.md
+├── TEMPLATE.md              Template for a new DESIGN.md
+├── index.html               Visual overview of all designs
+└── designs/
+    └── <name>/
+        ├── DESIGN.md        Specification: rules, tokens, components, screens
+        ├── images/          Reference screenshots with sample data
+        ├── starter/         Runnable page with the design applied
+        └── source/          Original source files
+```
 
-1. Copy the design's `starter/` folder into the project and open it.
-2. Give the AI agent the design's `DESIGN.md` and `images/`. For example: *"Read DESIGN.md and look at the images. Build a settings page that belongs in this app. Start from starter/."*
-3. Compare the result with the pictures, side by side.
+`designs/the-ball-game/` also contains match-screen drafts and two archives of alternative pitch designs, each archive with its own README.
 
-## What both designs share
+## Usage
 
-This is what Sasmit's choices have in common so far. It is a good starting point for a third design.
+### Starting a project
 
-- **Dark, with colour as light.** The ground is black or close to it. Colour comes in thin lines and small glows, not filled blocks.
-- **One thing leads.** In Clio it is the page, in The Ball Game it is the ball. Everything else is quieter.
-- **No boxes.** No cards, no panels behind text, no icons used as decoration. Words sit straight on the background.
-- **Something alive in the background, made by code.** Clio has drifting contour lines, The Ball Game has the Game of Life. Both ease to a stop when nobody is there, and both respect the reduced-motion setting.
-- **Each colour has one meaning.**
-- **One font for the whole interface**, at few sizes.
-- **Works fully from the keyboard.**
-- **Quiet, but not empty.** Loud, glossy and flashy versions were turned down, and so were plain ones.
+1. Copy `designs/<name>/starter/` into the project.
+2. Open `starter/index.html` in a browser. No build step or dependencies are required. WebGL is needed for the animated backgrounds.
+3. Follow the "Adding" section of the design's `DESIGN.md` to build new pages.
 
-They differ on purpose too. Clio's interface never animates; The Ball Game moves softly between pages. Don't mix the two.
+The starters are bundled from the files in `source/`. Use `source/` when integrating with an existing build, or for features the starter omits.
+
+### Working with an AI coding agent
+
+Provide `DESIGN.md`, `images/` and `starter/` as context. Example prompt:
+
+```
+Read designs/<name>/DESIGN.md and review the screenshots in images/.
+Build a settings page that follows this specification, starting from starter/.
+Use the documented tokens and components. Do not introduce new colours or fonts.
+```
+
+Compare the result with the reference screenshots at the same window size.
+
+## Shared principles
+
+Both designs follow these conventions:
+
+- **Dark base:** black or near-black backgrounds, with colour applied as thin lines and small glows rather than filled areas.
+- **Single focal point:** the document in Clio, the ball in The Ball Game. Other elements have lower contrast.
+- **No containers:** no cards, panels behind body text or decorative icons.
+- **Generative backgrounds:** rendered in code, eased to a stop when idle, and static under `prefers-reduced-motion`.
+- **Semantic colour:** each accent colour has one meaning.
+- **One interface typeface** per design, with a limited set of sizes.
+- **Keyboard access** to every function.
+
+Motion differs between them. Clio's interface does not animate, while The Ball Game uses short transitions between pages. Avoid combining the two approaches.
 
 ## Adding a design
 
-Copy [TEMPLATE.md](TEMPLATE.md) to `designs/<name>/DESIGN.md`, fill it in from the finished app, add pictures of every screen, then add a row to the table above and a section to `index.html`. Write down what was turned down as well as what was chosen, because that is the part that gets forgotten.
+1. Create `designs/<name>/` with `images/`, `starter/` and `source/`.
+2. Copy `TEMPLATE.md` to `designs/<name>/DESIGN.md` and complete each section from the implemented product.
+3. Add a screenshot of every screen, using sample data only.
+4. Record the source repository, branch and commit.
+5. Add a row to the table above and a section to `index.html`.
+
+## Licensing
+
+No single licence covers this repository. Each design keeps the terms of its source project:
+
+| Component | Licence |
+|---|---|
+| Clio source and starter | [AGPL-3.0-only](designs/clio/source/LICENSE) |
+| Third-party code in Clio's idle art | ISC and MIT; notices are in `designs/clio/source/ambient/idle/` |
+| The Ball Game source and starter | No licence specified by the [source repository](https://github.com/kapa11/The-Ball-Game); obtain permission before reuse |
+| Chakra Petch typeface | [SIL Open Font License](designs/the-ball-game/starter/fonts/OFL.txt) |

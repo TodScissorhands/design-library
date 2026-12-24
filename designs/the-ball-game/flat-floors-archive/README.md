@@ -1,6 +1,6 @@
 # Flat match floors: Turntable, Night mown and Lit glass
 
-Saved on 24 December 2026. **Lit glass is the floor chosen for the game.** Sasmit would like all three as in-game options in a later version, so this keeps the other two ready.
+Archived 24 December 2026. **Lit glass is the selected floor.** All three are planned as in-game options for a later version.
 
 Live copy: https://claude.ai/artifact/CxELB8yTET9D4jJL8r3Re6 (the files here work without it)
 

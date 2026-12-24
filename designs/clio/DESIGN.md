@@ -1,19 +1,19 @@
 # Clio
 
-A desktop reader for PDF and EPUB. The document fills the window, a thin black line sits under it, and a small sheet of commands grows out of that line when you ask. It should feel like a good instrument: exact, quiet, quick.
+A desktop reader for PDF and EPUB. The document fills the window above a thin black status line, and a compact command sheet opens from that line on demand. The interface is precise, low-contrast and immediate.
 
 ![The command palette over a page](images/clio-palette.jpg)
 
-**Taken from:** [TodScissorhands/clio](https://github.com/TodScissorhands/clio), `master` at `80950e1`, 24 December 2026. **State:** in use, before version 0.1. The full specification is saved as [source/interface-specification.md](source/interface-specification.md); where this page is shorter, that one decides.
+**Source:** [TodScissorhands/clio](https://github.com/TodScissorhands/clio), `master` at `80950e1`, 24 December 2026. **Status:** in use, pre-0.1. This document summarises the full [interface specification](source/interface-specification.md), which takes precedence.
 
 ## Rules
 
 1. **The document comes first**, the status line second, commands only on demand.
 2. **No permanent controls.** No toolbar, tab bar, side panel or settings page. A new feature becomes a command first.
-3. **Everything grows from the bottom left.** The palette sits on the footer and its input is in the footer. Nothing opens in the middle of the page.
+3. **Commands open from the bottom left.** The palette sits on the footer and its input is in the footer. Nothing opens in the middle of the page.
 4. **Flat and square.** No rounded corners, shadows, dimming, cards or visible scrollbars.
 5. **The interface never animates.** Lists, tabs and highlights change at once. Only the idle art moves.
-6. **One font, one size**, for everything Clio draws around the book.
+6. **One font, one size**, for all interface elements around the book.
 7. **Two separate colour layers.** The metal colours the interface; the document theme colours the page. Neither changes the other.
 8. **One marker for "current"**: `*` straight after the name. No ticks, dots or underlines.
 
@@ -78,7 +78,7 @@ Saved highlights are amber, `#E5B94A` at 24%.
 
 ## Type and sizes
 
-Font: the system monospace, `ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace`. No font file. The default size is 11 px, and people can step it through 11, 12, 13, 14 and 16. **Every size below multiplies by `--clio-chrome-scale`**, which is the chosen size divided by 11.
+Font: the system monospace, `ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace`. No font file. The default size is 11 px, and it can be set to 11, 12, 13, 14 or 16. **Every size below multiplies by `--clio-chrome-scale`**, which is the chosen size divided by 11.
 
 | Part | At 11 px |
 |---|---|
@@ -91,7 +91,7 @@ Font: the system monospace, `ui-monospace, "DejaVu Sans Mono", "Liberation Mono"
 | Tab picture | 247 × 154 px, 18 px apart |
 | Spacing | 4, 8, 12, 16 px |
 
-## Building blocks
+## Components
 
 ### Footer
 
@@ -105,11 +105,11 @@ Short title on the left; page number and `:` on the right. The word "Commands" s
 
 ![The contents list, one wide column](images/clio-contents.jpg)
 
-While you type, the best match sits right above the input and the others stack upwards. If an alias matched, the real name shows with the alias dim beside it.
+While filtering, the best match sits right above the input and the others stack upwards. If an alias matched, the real name shows with the alias dim beside it.
 
 ![Typing toc finds Contents](images/clio-palette-filter.jpg)
 
-Choices apply at once and the list stays open, so you can compare.
+Choices apply at once and the list stays open for comparison.
 
 ![The theme list, with the page in Zathura Dark](images/clio-theme.jpg)
 
@@ -147,9 +147,9 @@ The palette opens over it in the same metal.
 - A new art style or metal crossfades in 400 ms. Opening a book fades the art out in 250 ms. These are the only fades.
 - With reduced motion on, the art is a still picture and changes are instant.
 - Contrast target: 4.5:1 for text, 3:1 for focus, keys and edges.
-- Everything works from the keyboard. Escape always closes the thing on top and gives the keyboard back to the page.
+- Everything works from the keyboard. Escape closes the topmost surface and returns focus to the page.
 
-## Adding something new
+## Adding a feature
 
 1. Open [starter/index.html](starter/index.html). It has the footer, a working palette, the ten metals and the art.
 2. Make the feature a command: one or two words, its direct key on the right.
@@ -160,17 +160,17 @@ The palette opens over it in the same metal.
 
 The starter simplifies the palette: it has no aliases, prefixes, recent tabs or sliding lists. Those are in `source/reader/`.
 
-## Turned down
+## Rejected alternatives
 
-- A palette in the top centre with rounded corners, a shadow and gold accents. It covered the text and matched no theme.
-- A strip of single-letter keys above the footer, and picking rows with 1 to 9. Both were in the first agreed design, then dropped for plain typing.
+- A palette in the top centre with rounded corners, a shadow and gold accents. It covered the text and did not follow the active theme.
+- A strip of single-letter keys above the footer, and picking rows with 1 to 9. Both were in an earlier design and were replaced by direct filtering.
 - A tab bar, dots in the margin, counters such as 2/5, and anything over the middle of the page.
 - Scrolling, fading edges or initials in the footer's tab list.
 - Growing every list to 14 rows, and a fixed panel with a details pane.
-- Notes toolbar and colour chooser for highlights.
+- A notes toolbar and colour chooser for highlights.
 
-## Reuse
+## Licensing and limitations
 
-- Clio is AGPL-3.0-only ([source/LICENSE](source/LICENSE)). You can reuse your own code under other terms, but anyone else who copies it has to follow the AGPL.
-- The art adapts [webgl-wind](https://github.com/mapbox/webgl-wind) (ISC), [webgl-noise](https://github.com/ashima/webgl-noise) (MIT) and a hash function by David Hoskins (MIT). Keep the notices in `source/ambient/idle/`.
-- Clio is built for Linux and has not been tested on Windows or macOS. The pictures here come from its real interface code running in Chromium with sample PDFs, so the EPUB view is not pictured, and letter shapes depend on your system's monospace font.
+- Clio is AGPL-3.0-only ([source/LICENSE](source/LICENSE)). Reuse of the source or starter must comply with it.
+- The art adapts [webgl-wind](https://github.com/mapbox/webgl-wind) (ISC), [webgl-noise](https://github.com/ashima/webgl-noise) (MIT) and a hash function by David Hoskins (MIT). The notices in `source/ambient/idle/` must be retained.
+- Clio is built for Linux and has not been tested on Windows or macOS. The screenshots show the production interface code running in Chromium with sample PDFs. The EPUB view is not shown, and glyph shapes depend on the system monospace font.

@@ -1,14 +1,14 @@
 # Design name
 
-One or two sentences: what it looks like and how it should feel.
+One or two sentences describing the product, the visual approach and the intended character.
 
 ![The most typical screen](images/main.jpg)
 
-**Taken from:** repository, branch, commit and date. **State:** finished, or what is still open.
+**Source:** repository, branch, commit and date. **Status:** complete, or a list of open items.
 
 ## Rules
 
-The five to ten rules that make it this design. Most important first.
+Five to ten rules that define the design, in order of priority.
 
 ## Colours
 
@@ -19,26 +19,26 @@ The five to ten rules that make it this design. Most important first.
 
 Font, weights, and every size with its use.
 
-## Building blocks
+## Components
 
-Each repeated part: a picture, its sizes, its states, and the file it lives in.
+For each component: a screenshot, dimensions, states and source file.
 
 ## Screens
 
-A picture of every screen, with one line on its layout.
+A screenshot of every screen, with a one-line layout description.
 
 ## Motion and accessibility
 
-What moves, for how long, what stops it. Keyboard, focus, contrast, reduced motion.
+Animated elements, durations and stop conditions. Keyboard support, focus, contrast targets and reduced motion.
 
 ## Adding a new page
 
-Steps someone new could follow, starting from `starter/`.
+Step-by-step instructions, starting from `starter/`.
 
-## Turned down
+## Rejected alternatives
 
-What was tried and rejected, and why.
+Approaches that were evaluated and excluded, with the reason for each.
 
-## Reuse
+## Licensing and limitations
 
-Licences of the code, fonts and anything borrowed. What has not been tested.
+Licences for code, fonts and third-party material. Untested platforms and known gaps.

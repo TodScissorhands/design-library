@@ -1,15 +1,15 @@
 # The Ball Game
 
-A browser football game. A black 3D football, lit along its seams in cyan, sits in front of a near-black wall of hexagon tiles playing the Game of Life. Words sit straight on the wall, and thin lines of light join them to the ball. It should feel quiet and comfortable, like a PlayStation 2 menu, but alive when you touch it.
+A browser football game. A black 3D football, lit along its seams in cyan, sits in front of a near-black wall of hexagon tiles playing the Game of Life. Words sit straight on the wall, and thin lines of light join them to the ball. The character is calm and understated, comparable to PlayStation 2 system menus, with the ball responding to input.
 
 ![The main menu](images/tbg-home.jpg)
 
-**Taken from:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `224f4af`, 24 December 2026. **State:** every page is finished except the match screen ([below](#the-match-screen)).
+**Source:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `224f4af`, 24 December 2026. **Status:** complete except the match screen ([below](#the-match-screen)).
 
 ## Rules
 
 1. **One ball, always the brightest thing.** Words come next, then the wall.
-2. **The ball answers what you do.** It turns to the chosen menu item, closes as you type, and lifts a panel for each player or goal. If a page can't use it that way, let it sit still.
+2. **The ball reflects user input.** It turns to the selected menu item, closes during typing, and raises a panel for each player or goal. On pages with no such mapping it stays still.
 3. **Words never touch the ball.** Each page leaves an empty square for it.
 4. **Words sit straight on the wall.** No cards, no panels behind text, no icons. The wall dims itself behind words.
 5. **Lines join things to the ball.** A field or menu item has a thin line to the circle around it, and the line lights up when it is in use.
@@ -56,7 +56,7 @@ Font: **Chakra Petch**, weight 500. Titles are 400, picked options 700. Sentence
 | Body, quiet buttons | 1.1 rem |
 | Field label | 1.05 rem |
 
-## Building blocks
+## Components
 
 ### The ball
 
@@ -77,7 +77,7 @@ The player can drag it to spin it. Loose panels move away from the pointer.
 
 ### The wall
 
-A 128 × 64 grid of hexagons. Six neighbours need their own rules: a tile is born with 2 lit neighbours and stays lit with 3 or 4. It steps 6 times a second and every tile fades, so nothing blinks. Sasmit locked it as it is, so leave it alone.
+A 128 × 64 grid of hexagons. Six neighbours need their own rules: a tile is born with 2 lit neighbours and stays lit with 3 or 4. It steps 6 times a second and every tile fades, so nothing blinks. These parameters are final and should not be changed.
 
 ### Layouts
 
@@ -86,7 +86,7 @@ Both come from `source/page.ts` and leave the ball's square empty.
 - `frame({ top, left, right, low, ... })`: the ball in the middle, with words around it.
 - `beside("left" | "right" | "above", words)`: the ball on that side of the words.
 
-Attributes on your markup do the rest: `data-dim` darkens the wall behind words, `data-line="left"` or `"right"` draws a line to the ball, `data-on` lights it, and `data-team` colours it.
+Behaviour is set with attributes in the markup: `data-dim` darkens the wall behind words, `data-line="left"` or `"right"` draws a line to the ball, `data-on` lights it, and `data-team` colours it.
 
 ### Fields and buttons
 
@@ -120,20 +120,20 @@ Attributes on your markup do the rest: `data-dim` darkens the wall behind words,
 
 ## The match screen
 
-**Not finished. Replace this section when it is.** What is settled:
+**In progress.** Confirmed decisions:
 
 - The pitch is **Lit glass**: dark frosted slabs, small grip dots that catch the light, cyan markings inside a white boundary.
 - It is flat, seen from above, and must read as football at a glance.
-- Order of brightness: ball, players, lines, floor. Matte, never glossy. No green. Nothing flashes, because flashing pitches in other games have hurt people's eyes.
+- Order of brightness: ball, players, lines, floor. Matte, never glossy. No green. Nothing flashes, to avoid eye strain and photosensitivity risks.
 - Players are rings with a mark for the way they face.
 
-The live crowd is still being chosen. All three run on the Game of Life:
+The crowd design is not final. All three candidates run on the Game of Life:
 
 | Living crowd | Light bars | Territory |
 |---|---|---|
 | ![](images/tbg-crowd-1.jpg) | ![](images/tbg-crowd-2.jpg) | ![](images/tbg-crowd-3.jpg) |
 
-The draft is in [match-crowd-draft/](match-crowd-draft/index.html). Two other pitches Sasmit wants as options later, Turntable and Night mown, are in [flat-floors-archive/](flat-floors-archive/README.md). A tilted 3D pitch, liked but parked, is in [tilted-field-archive/](tilted-field-archive/README.md).
+The draft is in [match-crowd-draft/](match-crowd-draft/index.html). Two alternative pitches planned as in-game options, Turntable and Night mown, are in [flat-floors-archive/](flat-floors-archive/README.md). A tilted 3D pitch, deferred to a later version, is in [tilted-field-archive/](tilted-field-archive/README.md).
 
 ## Motion and accessibility
 
@@ -148,25 +148,25 @@ The draft is in [match-crowd-draft/](match-crowd-draft/index.html). Two other pi
 1. Open [starter/index.html](starter/index.html). It has a menu and a form.
 2. Choose the ball's place: middle for a hub or a comparison, left or right for a form or a list, above for a short message.
 3. Build the markup with `frame` or `beside`, and mark the words with `data-dim`.
-4. Choose a `view` that says something about the page.
-5. Use the colours above by meaning, not by looks.
+4. Choose the `view` that matches the page's function.
+5. Apply colours according to their documented meaning.
 6. Check it at 1280 × 720, at phone width, at 200% zoom, and with only the keyboard.
 
 In the game itself, use the original files in `client/src/scene` and `client/src/ui`. The starter is those same files joined into one script.
 
-## Turned down
+## Rejected alternatives
 
-- A 3D Tron city behind the ball: too much going on.
-- Purple, soft and bohemian colours, and bright retro ones.
-- A plain flat background: too basic.
+- A 3D Tron-style city behind the ball: too visually busy.
+- Purple, pastel, bohemian and bright retro palettes.
+- A plain flat background: insufficient visual interest.
 - A dark slab behind the ball, a ball in several colours at once, and ball panels circling the form.
-- Everything on the left, words over the ball, and the first login page, which was too big.
+- Everything on the left, words over the ball, and an earlier login page with oversized elements.
 - The Jost font: hard to read over the wall.
 - A help line under the menu that changed with each item.
 - On the pitch: gloss and reflections, light grass, a turbine pattern, green light.
 
-## Reuse
+## Licensing and limitations
 
-- The game belongs to kapa11's repository, which has no licence file. Sasmit designed and built this look, but agree with Vihaan before using the code in another public project.
+- The [source repository](https://github.com/kapa11/The-Ball-Game) does not specify a licence. Obtain permission from its owner before reusing the code.
 - Chakra Petch is free under the SIL Open Font License ([starter/fonts/OFL.txt](starter/fonts/OFL.txt)).
-- Not tested in Safari or on a real phone. The pictures here are the real pages with sample players and matches.
+- Not tested in Safari or on a real phone. The screenshots show the production pages with sample players and matches.
