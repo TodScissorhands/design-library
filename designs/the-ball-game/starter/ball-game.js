@@ -1,6 +1,6 @@
 var BallGame = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-	//#region src/scene/BallScene.ts
+	//#region lib/BallScene.ts
 	var V = {
 		add: (a, b) => [
 			a[0] + b[0],
@@ -1365,7 +1365,7 @@ void main(){ vec3 N=normalize(n), E=normalize(eye-w); vec3 L=normalize(vec3(-.55
 		}
 	};
 	//#endregion
-	//#region src/scene/background.ts
+	//#region lib/background.ts
 	var NOT_THE_BALL = "a, button, input, select, textarea, label";
 	/** Below this width pages are one column, with no room for lines. Matches style.css. */
 	var NARROW = window.matchMedia("(max-width: 45rem)");
@@ -1665,7 +1665,7 @@ void main(){ vec3 N=normalize(n), E=normalize(eye-w); vec3 L=normalize(vec3(-.55
 	}
 	var background = new Background();
 	//#endregion
-	//#region src/ui/page.ts
+	//#region lib/page.ts
 	/** The ball in the middle, with words above, below and on each side. */
 	function frame(parts) {
 		const { leave = "", corner = "", top = "", left = "", right = "", low = "" } = parts;
@@ -1718,7 +1718,7 @@ void main(){ vec3 N=normalize(n), E=normalize(eye-w); vec3 L=normalize(vec3(-.55
     `;
 	}
 	//#endregion
-	//#region src/ui/form.ts
+	//#region lib/form.ts
 	/** Show and Hide at the end of password fields. */
 	function bindPasswordToggles(root) {
 		root.querySelectorAll("[data-toggle-password]").forEach((button) => {
@@ -1735,7 +1735,7 @@ void main(){ vec3 N=normalize(n), E=normalize(eye-w); vec3 L=normalize(vec3(-.55
 		});
 	}
 	//#endregion
-	//#region src/ui/list.ts
+	//#region lib/list.ts
 	/** The chosen item is brighter, and its line to the ball lights up. */
 	function markChosen(items, index) {
 		items.forEach((item, i) => item.toggleAttribute("data-on", i === index));

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ball Game match starter</title>
+<link rel="stylesheet" href="ball-game.css">
+</head>
+<body>
+<!-- The match screen with a scripted match. Replace the demo match below with real snapshots. -->
+<div class="tbg-game-viewport"></div>
+<div class="tbg-game-topbar">
+  <div class="tbg-hud-room">Friday five</div>
+  <div class="tbg-live-scoreboard" aria-live="polite">
+    <div class="tbg-live-team tbg-live-team--red"><span>Orange</span><strong class="tbg-live-score" id="orange">0</strong></div>
+    <div class="tbg-live-clock-wrap" aria-live="off"><span class="tbg-live-clock" id="clock"></span><span class="tbg-live-limit" id="limit"></span></div>
+    <div class="tbg-live-team tbg-live-team--blue"><strong class="tbg-live-score" id="blue">0</strong><span>Blue</span></div>
+  </div>
+  <div class="tbg-game-hud"><button type="button" id="restart">Restart</button></div>
+</div>
+<script src="match.js"></script>
+<script>
+const { MatchScene, showMatchEnd, WIN_SECONDS, DRAW_SECONDS, Pitch } = BallGameMatch;
+const viewport = document.querySelector(".tbg-game-viewport");
+const $ = (id) => document.getElementById(id);
+
+// ---------- The demo match. Same units as the game: y goes down, 10 units are a metre. ----------
+const LEFT = Pitch.MARGIN_X, TOP = Pitch.MARGIN_Y;
+const RIGHT = LEFT + Pitch.WIDTH, BOTTOM = TOP + Pitch.HEIGHT;
+const MX = (LEFT + RIGHT) / 2, MY = (TOP + BOTTOM) / 2;
+const GOAL_LIMIT = 3, DURATION = 90, PAUSE = 4;
+const PLACES = [[-90, 0], [-250, -150], [-495, 0]];   // the last one keeps goal
+
+function newMatch() {
+  const players = [];
+  for (const team of ["RED", "BLUE"]) {
+    PLACES.forEach(([x, y], i) => players.push({ id: team + i, team, home: [team === "RED" ? x : -x, y], x: 0, y: 0, vx: 0, vy: 0, wait: 0 }));
+  }
+  const match = { players, ball: { x: MX, y: MY, vx: 0, vy: 0 }, score: { left: 0, right: 0 }, left: DURATION, pause: 0, phase: "PLAYING", winner: null };
+  kickOff(match);
+  return match;
+}
+function kickOff(match) {
+  for (const p of match.players) Object.assign(p, { x: MX + p.home[0], y: MY + p.home[1], vx: 0, vy: 0, wait: 0 });
+  Object.assign(match.ball, { x: MX, y: MY + (Math.random() - 0.5) * 60, vx: 0, vy: 0 });
+  match.phase = "PLAYING";
+}
+/** Returns the team that scored in this step, if any. */
+function play(match, dt) {
+  const { ball, players } = match;
+  if (match.phase === "FINISHED") return null;
+  if (match.phase === "GOAL_SCORED") {
+    match.pause -= dt;
+    if (match.pause <= 0) kickOff(match);
+    return null;
+  }
+  match.left = Math.max(0, match.left - dt);
+  if (match.left === 0) { match.phase = "FINISHED"; return null; }
+
+  // In turns, so neither side always gets the last touch.
+  for (const team of Math.random() < 0.5 ? ["RED", "BLUE"] : ["BLUE", "RED"]) {
+    const mine = players.filter((p) => p.team === team);
+    const far = (p) => Math.hypot(p.x - ball.x, p.y - ball.y);
+    const keeper = mine[2];
+    const chaser = far(mine[0]) < far(mine[1]) ? mine[0] : mine[1];
+    for (const p of mine) {
+      p.wait -= dt;
+      const goalX = team === "RED" ? RIGHT : LEFT;
+      const side = Math.sign(goalX - MX);
+      // The nearest runs behind the ball. The others follow the play from their own places.
+      const tx = p === chaser ? ball.x - side * 12 : MX + p.home[0] + (p === keeper ? 0 : (ball.x - MX) * 0.55);
+      const ty = p === chaser ? ball.y : MY + (p === keeper ? Math.max(-55, Math.min(55, (ball.y - MY) * 0.5)) : p.home[1] + (ball.y - MY) * 0.4);
+      const d = Math.hypot(tx - p.x, ty - p.y), speed = Math.min(200, d * 4);
+      p.vx += ((d ? (tx - p.x) / d : 0) * speed - p.vx) * Math.min(1, dt * 5);
+      p.vy += ((d ? (ty - p.y) / d : 0) * speed - p.vy) * Math.min(1, dt * 5);
+      if (far(p) < 32 && p.wait <= 0) {
+        const near = Math.abs(goalX - ball.x) < 300;
+        const aim = Math.atan2(MY + (Math.random() - 0.5) * (near ? 150 : 420) - ball.y, goalX - ball.x);
+        const power = near ? 400 : 230;
+        ball.vx = Math.cos(aim) * power;
+        ball.vy = Math.sin(aim) * power;
+        p.wait = 0.6;
+      }
+    }
+  }
+  for (const p of players) {
+    for (const q of players) {
+      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (p !== q && d < 32) { p.x += ((p.x - q.x) / (d || 1)) * (32 - d) / 2; p.y += ((p.y - q.y) / (d || 1)) * (32 - d) / 2; }
+    }
+    p.x = Math.max(LEFT + 15, Math.min(RIGHT - 15, p.x + p.vx * dt));
+    p.y = Math.max(TOP + 15, Math.min(BOTTOM - 15, p.y + p.vy * dt));
+  }
+  const speed = Math.hypot(ball.vx, ball.vy), slower = Math.max(0, speed - 60 * dt) / (speed || 1);
+  ball.vx *= slower; ball.vy *= slower;
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  if (ball.y < TOP + 10 || ball.y > BOTTOM - 10) { ball.y = Math.max(TOP + 10, Math.min(BOTTOM - 10, ball.y)); ball.vy *= -0.6; }
+  if (ball.x < LEFT + 10 || ball.x > RIGHT - 10) {
+    if (Math.abs(ball.y - MY) < Pitch.GOAL_OPENING / 2 - 10) {
+      const team = ball.x > MX ? "RED" : "BLUE";
+      const goals = ++match.score[team === "RED" ? "left" : "right"];
+      Object.assign(ball, { x: team === "RED" ? RIGHT + 30 : LEFT - 30, vx: 0, vy: 0 });
+      for (const p of players) p.vx = p.vy = 0;
+      match.pause = PAUSE;
+      match.phase = goals >= GOAL_LIMIT ? "FINISHED" : "GOAL_SCORED";
+      return team;
+    }
+    ball.x = Math.max(LEFT + 10, Math.min(RIGHT - 10, ball.x)); ball.vx *= -0.6;
+  }
+  return null;
+}
+/** What the scene and the score bar need. In the game, the server sends this about 20 times a second. */
+const snapshotOf = (match, now) => ({
+  players: match.players.map(({ id, team, x, y, vx, vy }) => ({ id, team, x, y, vx, vy })),
+  ball: { ...match.ball }, score: { ...match.score }, phase: match.phase, goalLimit: GOAL_LIMIT,
+  durationSeconds: DURATION, remainingSeconds: match.left, serverTimeMs: now,
+});
+
+// ---------- The screen. ----------
+let scene, match, snapshot, stopEnd, ended, sinceSnapshot;
+function start() {
+  stopEnd?.();
+  scene?.destroy();
+  scene = new MatchScene(viewport);
+  // The game falls back to a PixiJS drawing here.
+  if (!scene.ok) viewport.textContent = "This page needs WebGL 2.";
+  match = newMatch();
+  snapshot = snapshotOf(match, performance.now());
+  stopEnd = null; ended = false; sinceSnapshot = 0;
+}
+function step(dt, now) {
+  const scorer = play(match, dt);
+  sinceSnapshot += dt;
+  if (scorer || sinceSnapshot >= 0.05) { snapshot = snapshotOf(match, now); sinceSnapshot = 0; }
+  if (scorer) scene.goal(scorer, snapshot);
+  if (match.phase === "FINISHED" && !ended) {
+    ended = true;
+    const { left, right } = match.score;
+    const winner = left === right ? null : left > right ? "RED" : "BLUE";
+    scene.finish(winner, Math.max(left, right) >= GOAL_LIMIT);
+    // The game opens the results page when this is done. The demo starts again.
+    stopEnd = showMatchEnd(viewport, { winner, ballHigh: match.ball.y < MY, seconds: winner ? WIN_SECONDS : DRAW_SECONDS, onDone: start });
+  }
+  scene.update(dt, snapshot, "RED0");
+  const seconds = Math.ceil(match.left);
+  $("orange").textContent = match.score.left;
+  $("blue").textContent = match.score.right;
+  $("clock").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  $("clock").classList.toggle("tbg-live-clock--urgent", seconds <= 30 && seconds > 0);
+}
+$("limit").textContent = `First to ${GOAL_LIMIT}`;
+$("restart").addEventListener("click", start);
+start();
+let last = performance.now();
+function frame(now) {
+  step(Math.min(0.1, Math.max(0, now - last) / 1000), now);
+  last = now;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

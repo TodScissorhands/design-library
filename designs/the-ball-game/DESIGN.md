@@ -4,7 +4,16 @@ A browser football game. A black 3D football, lit along its seams in cyan, sits 
 
 ![The main menu](images/tbg-home.jpg)
 
-**Source:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `224f4af`, 24 December 2026. **Status:** complete except the match screen ([below](#the-match-screen)).
+**Source:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `218a1cc`, 24 December 2026. **Status:** complete, except that the create account and player setup pages are being revised.
+
+| Document | Contents |
+|---|---|
+| [VISION.md](VISION.md) | The vision, the inspirations with links, the reason for each decision, and how the design developed |
+| This file | Rules, colours, type, motion, adding a page, changing the look, saved and rejected designs |
+| [COMPONENTS.md](COMPONENTS.md) | Every building block, with an image, its behaviour and its source |
+| [PAGES.md](PAGES.md) | Every page, with a screenshot, its layout and its states |
+| [starter/](starter/) | Two runnable pages: [menu and form](starter/index.html), and [match](starter/match.html) |
+| [source/](source/) | Source files for the ball, wall, layouts and match scene. The stylesheet is [starter/ball-game.css](starter/ball-game.css) |
 
 ## Rules
 
@@ -56,103 +65,115 @@ Font: **Chakra Petch**, weight 500. Titles are 400, picked options 700. Sentence
 | Body, quiet buttons | 1.1 rem |
 | Field label | 1.05 rem |
 
-## Components
+## Match rules
 
-### The ball
-
-`background.show(view, root, more)` sets what it does.
-
-| `view` | What the ball does |
-|---|---|
-| `closed` | Whole and calm |
-| `loose` | Panels float apart, and close as you type |
-| `home` | Turns to the menu item in `choice`, and fills that panel with light |
-| `create` | Lifts orange and blue panels for the `teamSize` |
-| `join` | Lifts a panel for each letter typed |
-| `history` | Turns to the match in the list |
-| `lobby` | A panel for every place; brighter when that player is ready |
-| `score` | A panel for every goal |
-
-The player can drag it to spin it. Loose panels move away from the pointer.
-
-### The wall
-
-A 128 × 64 grid of hexagons. Six neighbours need their own rules: a tile is born with 2 lit neighbours and stays lit with 3 or 4. It steps 6 times a second and every tile fades, so nothing blinks. These parameters are final and should not be changed.
-
-### Layouts
-
-Both come from `source/page.ts` and leave the ball's square empty.
-
-- `frame({ top, left, right, low, ... })`: the ball in the middle, with words around it.
-- `beside("left" | "right" | "above", words)`: the ball on that side of the words.
-
-Behaviour is set with attributes in the markup: `data-dim` darkens the wall behind words, `data-line="left"` or `"right"` draws a line to the ball, `data-on` lights it, and `data-team` colours it.
-
-### Fields and buttons
-
-`pageField(...)` makes a label, an input and, for passwords, a Show button. Buttons are plain words: `.tbg-page-main` for the main one, `.tbg-page-quiet` for the others, `.tbg-page-item` for something to go to, `.tbg-page-pick` for an option.
-
-## Screens
-
-| Sign in: ball left | Create an account: ball middle |
-|---|---|
-| ![](images/tbg-signin.jpg) | ![](images/tbg-signup.jpg) |
-
-| Set up your player: ball middle | Forgot password: ball right |
-|---|---|
-| ![](images/tbg-setup.jpg) | ![](images/tbg-forgot-password.jpg) |
-
-| Check your email: ball above | Create a room: ball right |
-|---|---|
-| ![](images/tbg-verify-email.jpg) | ![](images/tbg-create.jpg) |
-
-| Join a room: ball left | Lobby: ball middle, a team each side |
-|---|---|
-| ![](images/tbg-join.jpg) | ![](images/tbg-lobby.jpg) |
-
-| Match history: the list bends round the ball | Match details: ball stays where it was |
-|---|---|
-| ![](images/tbg-history.jpg) | ![](images/tbg-details.jpg) |
-
-| Results: ball middle | |
-|---|---|
-| ![](images/tbg-results.jpg) | The new-password page uses the same layout as creating an account. |
-
-## The match screen
-
-**In progress.** Confirmed decisions:
-
-- The pitch is **Lit glass**: dark frosted slabs, small grip dots that catch the light, cyan markings inside a white boundary.
-- It is flat, seen from above, and must read as football at a glance.
-- Order of brightness: ball, players, lines, floor. Matte, never glossy. No green. Nothing flashes, to avoid eye strain and photosensitivity risks.
-- Players are rings with a mark for the way they face.
-
-The crowd design is not final. All three candidates run on the Game of Life:
-
-| Living crowd | Light bars | Territory |
-|---|---|---|
-| ![](images/tbg-crowd-1.jpg) | ![](images/tbg-crowd-2.jpg) | ![](images/tbg-crowd-3.jpg) |
-
-The draft is in [match-crowd-draft/](match-crowd-draft/index.html). Two alternative pitches planned as in-game options, Turntable and Night mown, are in [flat-floors-archive/](flat-floors-archive/README.md). A tilted 3D pitch, deferred to a later version, is in [tilted-field-archive/](tilted-field-archive/README.md).
+- Order of brightness: ball, players, lines, crowd and floor.
+- Surfaces are matte, never glossy. The pitch is never green.
+- Nothing flashes, to avoid eye strain and photosensitivity risks. Every change of light is eased.
+- The view must read as football at a glance.
 
 ## Motion and accessibility
 
 - The ball takes about a second to reach its place on a new page. Lines fade out in 0.13 s and come back in 0.35 s once it has arrived.
-- The scene eases to a stop after 60 seconds without input. With reduced motion on, it is a still picture.
+- The scene eases to a stop after 60 seconds without input. With reduced motion on, it is a still picture, and the match crowd does not move.
 - Without WebGL, every form still works on a plain dark page.
 - Arrow keys move in menus and lists, Escape goes back, and keyboard users get a visible outline.
 - Under 45 rem wide, pages become one column with the ball above the words and no lines.
 
 ## Adding a new page
 
-1. Open [starter/index.html](starter/index.html). It has a menu and a form.
-2. Choose the ball's place: middle for a hub or a comparison, left or right for a form or a list, above for a short message.
-3. Build the markup with `frame` or `beside`, and mark the words with `data-dim`.
-4. Choose the `view` that matches the page's function.
-5. Apply colours according to their documented meaning.
-6. Check it at 1280 × 720, at phone width, at 200% zoom, and with only the keyboard.
+### In the game
 
-In the game itself, use the original files in `client/src/scene` and `client/src/ui`. The starter is those same files joined into one script.
+1. Choose the ball's place: middle for a hub or a comparison, left or right for a form or a list, above for a short message.
+2. Choose the `view` that matches the page's function, from the table in [COMPONENTS.md](COMPONENTS.md#ball). Use `closed` when none fits.
+3. Create a class in `client/src/<area>/` with `mount()` and `destroy()`. In `mount`, add `<main class="tbg-page tbg-page--<name>">` with markup from `frame` or `beside`, then call `background.show(view, root)`.
+4. Mark elements that need a line with `data-line`. The layout functions already add `data-dim` to their text areas.
+5. In `destroy`, remove the element and every listener added to `document`.
+6. Open the page from `main.ts`: call `closeScreen()`, mount the page, then set `closeScreen` to its `destroy`.
+7. Place page-specific styles under `.tbg-page--<name>` in the stylesheet. Use the existing colour tokens and rem sizes.
+
+A minimal page:
+
+```ts
+import { background } from "../scene/background";
+import { beside, pageField } from "../ui/page";
+
+export class RenameUI {
+    private readonly container: HTMLElement;
+    private readonly onBack: () => void;
+    private root: HTMLElement | null = null;
+
+    constructor(container: HTMLElement, onBack: () => void) {
+        this.container = container;
+        this.onBack = onBack;
+    }
+
+    mount(): void {
+        const root = document.createElement("main");
+        root.className = "tbg-page tbg-page--rename";
+        root.innerHTML = `<form class="tbg-page-form">${beside("left", `
+            <h1>Change your name</h1>
+            ${pageField({ id: "name", name: "name", label: "Display name", type: "text", autocomplete: "off", line: "right" })}
+            <button type="submit" class="tbg-page-main">Save</button>
+            <div class="tbg-page-links"><button type="button" class="tbg-page-quiet" data-back>Back</button></div>
+        `)}</form>`;
+        this.container.append(root);
+        this.root = root;
+        background.show("loose", root);
+        root.querySelector("[data-back]")?.addEventListener("click", this.onBack);
+        root.querySelector("form")?.addEventListener("submit", (event) => {
+            event.preventDefault();
+            // Send the form here.
+        });
+        root.querySelector("input")?.focus({ preventScroll: true });
+    }
+
+    destroy(): void {
+        this.root?.remove();
+        this.root = null;
+    }
+}
+```
+
+### In another project
+
+Start from [starter/index.html](starter/index.html), which has a menu and a form, or [starter/match.html](starter/match.html) for the match. They run without a build step: `ball-game.js` and `match.js` are the files in `source/` bundled into plain scripts, with the globals `BallGame` and `BallGameMatch`.
+
+To use `source/` in a TypeScript project, copy it with `starter/ball-game.css` and `starter/fonts/`. It has no dependencies. The `.glsl` files are imported with `?raw`, which Vite supports directly; other bundlers need a raw text loader.
+
+The match files are adapted from the game so that they build on their own. Sizes, team names and the snapshot format are in [sizes.ts](source/match/sizes.ts). The names of the teams in code are `RED` (shown as orange) and `BLUE`.
+
+### Changing the look
+
+| To change | Edit in `source/` | Edit in the starter |
+|---|---|---|
+| Ball colour | `DEFAULT_COLOUR`, or a `seam` value in `BALL_COLOURS`, in `BallScene.ts` | The first `seam` in `ball-game.js`, which is cyan |
+| Lines and accents | | `--accent` at the top of `ball-game.css`, to match the ball |
+| Wall lights | `C.neon` in `BallScene.ts`: five colours, each close to its neighbours | `neon` in `ball-game.js` |
+| Wall speed | `C.rate`, generations a second | `rate` in `ball-game.js` |
+| Meaning colours | | `--pick`, `--win`, `--loss`, `--wrong` in `ball-game.css` |
+| Team colours | `C.orange`, `C.blue` and their lines in `BallScene.ts`; `ORANGE` and `BLUE` in `match/shaders/head.glsl` | `--orange*` and `--blue*` in `ball-game.css` |
+| Typeface | | `@font-face` and `font-family` in `ball-game.css`, and the files in `fonts/` |
+| Pitch lines | `CYAN` and `WHITE` in `match/MatchScene.ts` | The same names in `match.js` |
+| Crowd | `match/crowdSettings.ts` | The same names in `match.js` |
+
+Scene colours are red, green and blue from 0 to 1. Change the ball and `--accent` together. Keep the wall lights dark and adjacent colours similar, or the wall begins to compete with the text.
+
+### Checklist
+
+- [ ] The words do not touch the ball or its circle at 1280 × 720.
+- [ ] Nothing is cut off at 200% zoom, or at a width of 390 px.
+- [ ] Every action works with the keyboard alone, focus is visible, and Escape goes back.
+- [ ] Colours are used only for their documented meaning, and no new colours or fonts are added.
+- [ ] There are no cards, icons, underlines or panels behind text.
+- [ ] Loading, empty and error states are designed, and the ball does not move between them.
+- [ ] With reduced motion the scene is still, and without WebGL the page still works.
+- [ ] A screenshot matches the character of the pages in [PAGES.md](PAGES.md).
+
+## Designs saved for later
+
+- Turntable and Night mown, planned as in-game options: [flat-floors-archive/](flat-floors-archive/README.md).
+- A tilted 3D pitch, deferred to a later version: [tilted-field-archive/](tilted-field-archive/README.md).
 
 ## Rejected alternatives
 
@@ -167,6 +188,6 @@ In the game itself, use the original files in `client/src/scene` and `client/src
 
 ## Licensing and limitations
 
-- The [source repository](https://github.com/kapa11/The-Ball-Game) does not specify a licence. Obtain permission from its owner before reusing the code.
-- Chakra Petch is free under the SIL Open Font License ([starter/fonts/OFL.txt](starter/fonts/OFL.txt)).
+- The contents of this folder are available under the [MIT License](LICENSE): use, change and redistribute them, including commercially, and keep the licence notice. The licence does not cover the rest of the game, whose [repository](https://github.com/kapa11/The-Ball-Game) does not specify one.
+- The Chakra Petch font files are not covered by the MIT License. They are free under the SIL Open Font License ([starter/fonts/OFL.txt](starter/fonts/OFL.txt)).
 - Not tested in Safari or on a real phone. The screenshots show the production pages with sample players and matches.

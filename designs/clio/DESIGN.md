@@ -6,6 +6,8 @@ A desktop reader for PDF and EPUB. The document fills the window above a thin bl
 
 **Source:** [TodScissorhands/clio](https://github.com/TodScissorhands/clio), `master` at `80950e1`, 24 December 2026. **Status:** in use, pre-0.1. This document summarises the full [interface specification](source/interface-specification.md), which takes precedence.
 
+The vision, the inspirations and the reason for each decision are in [VISION.md](VISION.md).
+
 ## Rules
 
 1. **The document comes first**, the status line second, commands only on demand.
@@ -139,7 +141,40 @@ Shown when no book is open. Four styles, any metal.
 
 The palette opens over it in the same metal.
 
+![The palette with no book open](images/clio-idle-palette.jpg)
+
 ![Choosing the art](images/clio-idle-styles.jpg)
+
+## Palette behaviour
+
+| Topic | Rule |
+|---|---|
+| Matching | Exact name, then prefix, then contains, then letters in order. Matched letters are lit |
+| Aliases | `toc` finds Contents. The alias shows after the real name, so the name is learned |
+| Root | 14 commands of one or two words, with the direct key on the right |
+| Prefixes in the input | `#` contents, `'` bookmarks, `@` tabs, a number for a page, `?` for this list |
+| Shape | Commands and short choices use a grid: one column up to 7 entries, two columns above that. Lists of text use one column |
+| Moving | Arrow keys. The view slides one column, or one row in a list of text, and stops at the ends |
+| After a pick | Settings stay open so that choices can be compared. Other commands close the palette |
+| Learning keys | After a command runs, the footer shows its direct key once per session: "Next time: g" |
+| Small windows | A grid drops to one column, then lists use fewer rows, down to 3. The font size never changes by itself |
+
+The ranking, shapes and movement are pure functions in [paletteModel.ts](source/reader/paletteModel.ts), without React or the DOM, so they can be reused with another framework. The one import, `ReaderKind`, is a type: `"pdf" | "epub"`.
+
+## Main keys
+
+| Key | Action |
+|---|---|
+| `:` | Open the palette |
+| `Ctrl+O`, `Ctrl+T` | Open a file here, or in a new tab |
+| `Ctrl+Tab`, `Alt+1` to `Alt+9` | Change tab |
+| `j`, `k`, `PageDown`, `PageUp` | Move through the document |
+| `/`, then `n` and `N` | Search, next and previous match |
+| `t`, `]`, `[` | Contents, next and previous chapter |
+| `g` | Go to a page or percent |
+| `m`, `M` | Add a bookmark, list bookmarks |
+| `c`, `r`, `i` | Continuous layout, page theme, light or dark interface |
+| `Ctrl+Alt+=`, `Ctrl+Alt+-` | Interface size |
 
 ## Motion and accessibility
 
@@ -159,6 +194,31 @@ The palette opens over it in the same metal.
 6. Check it at 420 × 600 and 1440 × 800, in light and dark, and at 16 px.
 
 The starter simplifies the palette: it has no aliases, prefixes, recent tabs or sliding lists. Those are in `source/reader/`.
+
+## Changing the look
+
+| To change | Edit in the starter | Source |
+|---|---|---|
+| Default metal, art style | `metal` and `style` at the top of the script in `index.html` | [options.ts](source/ambient/idle/options.ts) |
+| Add a metal | A four-stop entry in `METAL_RAMPS` in `clio-idle.js`, light to dark | [themes.ts](source/ambient/core/themes.ts) |
+| Commands | `LISTS` in `index.html` | [ReaderCommandPalette.tsx](source/reader/ReaderCommandPalette.tsx) |
+| Light and dark interface | The variables starting `--app-` in `clio.css` | [App.css](source/App.css) |
+| Font and size | `--clio-chrome-font`, `--clio-chrome-size` and `--clio-chrome-scale` in `clio.css` | [index.css](source/index.css) |
+
+Keep the first stop of a new metal light enough for text (4.5:1 against the sheet) and the last one near black.
+
+## Source files
+
+| Folder | Contents |
+|---|---|
+| `source/reader/` | The palette, its rules, the tab switcher, the status line and page themes |
+| `source/workspace/` | The footer's tab list and the page pictures |
+| `source/ambient/idle/` | The idle screen: contours, streaks and hair, the scene frame, crossfades and the cache for still pictures |
+| `source/ambient/engines/` | Dense flow |
+| `source/ambient/core/` | Metals, colour conversion, noise, repeatable random numbers and frame scheduling |
+| `source/interface-specification.md` | The complete interface specification |
+
+The React files import other parts of Clio, so they are reference material rather than a package. `source/ambient/` and `paletteModel.ts` are the most self-contained parts.
 
 ## Rejected alternatives
 

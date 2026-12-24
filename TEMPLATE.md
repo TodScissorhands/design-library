@@ -1,3 +1,33 @@
+<!-- Move the first part, up to the line, to VISION.md. -->
+
+# Design name: vision and inspiration
+
+## Vision
+
+The central idea in one bold sentence, then two or three aims and the balance the design keeps.
+
+## Inspirations
+
+| Reference | What was taken | What was left out |
+|---|---|---|
+
+Link to references. Do not include images from films, games or other products.
+
+## Design decisions and reasons
+
+| Decision | Reason |
+|---|---|
+
+## Development of the design
+
+The main stages, including directions that were tested and dropped.
+
+## Applying the approach elsewhere
+
+What must stay for the character to survive, and what can change.
+
+---
+
 # Design name
 
 One or two sentences describing the product, the visual approach and the intended character.
@@ -21,7 +51,7 @@ Font, weights, and every size with its use.
 
 ## Components
 
-For each component: a screenshot, dimensions, states and source file.
+For each component: a screenshot, dimensions, states and source file. In a large design, move this section to `COMPONENTS.md` and the next to `PAGES.md`.
 
 ## Screens
 
@@ -34,6 +64,10 @@ Animated elements, durations and stop conditions. Keyboard support, focus, contr
 ## Adding a new page
 
 Step-by-step instructions, starting from `starter/`.
+
+## Changing the look
+
+Where each colour, the typeface and the background are set.
 
 ## Rejected alternatives
 

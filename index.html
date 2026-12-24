@@ -4,7 +4,7 @@
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#0b0c0e;color:#e9ecef;font:1rem/1.5 system-ui,sans-serif}
 main{max-width:76rem;margin:0 auto;padding:3rem 1.5rem 5rem}
-h1{font-size:2.2rem;font-weight:500;margin:0 0 3rem}h2{font-size:1.7rem;font-weight:500;margin:0 0 .3rem}
+h1{font-size:2.2rem;font-weight:500;margin:0 0 .6rem}.intro{margin-bottom:3rem}h2{font-size:1.7rem;font-weight:500;margin:0 0 .3rem}
 section{margin-bottom:5rem}p{margin:0 0 1rem;max-width:60ch;color:#b9c0c7}
 a{color:inherit;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:.3rem 1.6rem;margin-bottom:1.5rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr));gap:1.4rem 1rem}
@@ -13,8 +13,9 @@ figcaption{padding-top:.4rem;font-size:.92rem;color:#b9c0c7}
 ul{list-style:none;display:flex;flex-wrap:wrap;gap:1rem 1.4rem;padding:0;margin:2rem 0 0;font-size:.88rem;color:#b9c0c7}
 li i{display:block;width:6.5rem;height:3rem;margin-bottom:.4rem;outline:1px solid #ffffff24}code{font-size:.85em}
 </style></head><body><main><h1>Design library</h1>
-<section><h2>Clio</h2><p>The document fills the window. One thin line and a keyboard palette do the rest, in brushed-metal colours.</p>
-<nav><a href="designs/clio/DESIGN.md">Rules and sizes</a><a href="designs/clio/starter/index.html">Starter page</a></nav>
+<p class="intro">Complete interface designs, open to study, copy and adapt. Clio is licensed under AGPL-3.0 and The Ball Game under MIT.</p>
+<section><h2>Clio</h2><p>The document fills the window. A 24 px status line and a keyboard palette provide every control, in brushed-metal colours.</p>
+<nav><a href="designs/clio/VISION.md">Vision and inspiration</a><a href="designs/clio/DESIGN.md">Documentation</a><a href="designs/clio/starter/index.html">Starter page</a></nav>
 <div class="grid">
 <figure><img src="designs/clio/images/clio-palette.jpg" width="2400" height="1500" alt="Clio: The palette over a page" loading=lazy><figcaption>The palette over a page</figcaption></figure>
 <figure><img src="designs/clio/images/clio-idle.jpg" width="2400" height="1500" alt="Clio: Idle art: living contours, steel" loading=lazy><figcaption>Idle art: living contours, steel</figcaption></figure>
@@ -26,10 +27,11 @@ li i{display:block;width:6.5rem;height:3rem;margin-bottom:.4rem;outline:1px soli
 <figure><img src="designs/clio/images/clio-idle-hair-copper.jpg" width="2400" height="1500" alt="Clio: Hair, copper" loading=lazy><figcaption>Hair, copper</figcaption></figure>
 <figure><img src="designs/clio/images/clio-idle-dense-silver.jpg" width="2400" height="1500" alt="Clio: Dense flow, silver" loading=lazy><figcaption>Dense flow, silver</figcaption></figure>
 </div><ul><li><i style="background:#D6DEE6"></i>Steel 1<br><code>#D6DEE6</code></li><li><i style="background:#8E9CAB"></i>Steel 2<br><code>#8E9CAB</code></li><li><i style="background:#4D5A68"></i>Steel 3<br><code>#4D5A68</code></li><li><i style="background:#18202A"></i>Steel 4<br><code>#18202A</code></li><li><i style="background:#BD8A55"></i>Bronze<br><code>#BD8A55</code></li><li><i style="background:#D98B62"></i>Copper<br><code>#D98B62</code></li><li><i style="background:#DDB866"></i>Gold<br><code>#DDB866</code></li><li><i style="background:#ABA7A1"></i>Titanium<br><code>#ABA7A1</code></li></ul></section>
-<section><h2>The Ball Game</h2><p>A black 3D football lit in cyan, over a near-black hexagon wall that plays the Game of Life. The match screen is still being designed.</p>
-<nav><a href="designs/the-ball-game/DESIGN.md">Rules and sizes</a><a href="designs/the-ball-game/starter/index.html">Starter page</a></nav>
+<section><h2>The Ball Game</h2><p>A black 3D football lit in cyan, over a near-black hexagon wall that plays the Game of Life. The match is drawn from above, inside a crowd that runs the Game of Life and follows the score.</p>
+<nav><a href="designs/the-ball-game/VISION.md">Vision and inspiration</a><a href="designs/the-ball-game/DESIGN.md">Documentation</a><a href="designs/the-ball-game/starter/index.html">Starter page</a><a href="designs/the-ball-game/starter/match.html">Match starter</a></nav>
 <div class="grid">
 <figure><img src="designs/the-ball-game/images/tbg-home.jpg" width="1920" height="1080" alt="The Ball Game: Main menu" loading=lazy><figcaption>Main menu</figcaption></figure>
+<figure><img src="designs/the-ball-game/images/tbg-match.jpg" width="1920" height="1080" alt="The Ball Game: The match" loading=lazy><figcaption>The match</figcaption></figure>
 <figure><img src="designs/the-ball-game/images/tbg-signin.jpg" width="1920" height="1080" alt="The Ball Game: Sign in" loading=lazy><figcaption>Sign in</figcaption></figure>
 <figure><img src="designs/the-ball-game/images/tbg-lobby.jpg" width="1920" height="1080" alt="The Ball Game: Lobby" loading=lazy><figcaption>Lobby</figcaption></figure>
 <figure><img src="designs/the-ball-game/images/tbg-results.jpg" width="1920" height="1080" alt="The Ball Game: Results" loading=lazy><figcaption>Results</figcaption></figure>
@@ -41,6 +43,7 @@ li i{display:block;width:6.5rem;height:3rem;margin-bottom:.4rem;outline:1px soli
 <figure><img src="designs/the-ball-game/images/tbg-setup.jpg" width="1920" height="1080" alt="The Ball Game: Set up your player" loading=lazy><figcaption>Set up your player</figcaption></figure>
 <figure><img src="designs/the-ball-game/images/tbg-forgot-password.jpg" width="1920" height="1080" alt="The Ball Game: Forgot password" loading=lazy><figcaption>Forgot password</figcaption></figure>
 <figure><img src="designs/the-ball-game/images/tbg-verify-email.jpg" width="1920" height="1080" alt="The Ball Game: Check your email" loading=lazy><figcaption>Check your email</figcaption></figure>
-<figure><img src="designs/the-ball-game/images/tbg-crowd-1.jpg" width="1280" height="727" alt="The Ball Game: Match screen draft: Lit glass pitch, living crowd" loading=lazy><figcaption>Match screen draft: Lit glass pitch, living crowd</figcaption></figure>
+<figure><img src="designs/the-ball-game/images/tbg-match-goal.jpg" width="1920" height="1080" alt="The Ball Game: A goal" loading=lazy><figcaption>A goal</figcaption></figure>
+<figure><img src="designs/the-ball-game/images/tbg-match-end.jpg" width="1920" height="1080" alt="The Ball Game: End of the match" loading=lazy><figcaption>End of the match</figcaption></figure>
 </div><ul><li><i style="background:#78DCEE"></i>Accent<br><code>#78DCEE</code></li><li><i style="background:#5DFF7A"></i>Picked, win<br><code>#5DFF7A</code></li><li><i style="background:#F0CC34"></i>Loss<br><code>#F0CC34</code></li><li><i style="background:#FF7088"></i>Wrong<br><code>#FF7088</code></li><li><i style="background:#FFAB73"></i>Orange team<br><code>#FFAB73</code></li><li><i style="background:#93C4FF"></i>Blue team<br><code>#93C4FF</code></li><li><i style="background:#F2FBFF"></i>Text<br><code>#F2FBFF</code></li><li><i style="background:#06080A"></i>Page<br><code>#06080A</code></li></ul></section>
 </main></body></html>

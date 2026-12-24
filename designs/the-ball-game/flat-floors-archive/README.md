@@ -1,8 +1,6 @@
 # Flat match floors: Turntable, Night mown and Lit glass
 
-Archived 24 December 2026. **Lit glass is the selected floor.** All three are planned as in-game options for a later version.
-
-Live copy: https://claude.ai/artifact/CxELB8yTET9D4jJL8r3Re6 (the files here work without it)
+Archived 24 December 2026. **Lit glass is the selected floor and is used in the game**, in [floor.glsl](../source/match/shaders/floor.glsl). All three are planned as in-game options for a later version.
 
 ## What is in this folder
 
@@ -60,4 +58,4 @@ The sizes match `shared/game/objects/Field.ts` at commit `08053d9`: ten units ar
 
 ## Not tested
 
-Speed on a real graphics card, Safari, Firefox, real phones, and any of it inside the game. The page lowers its resolution by itself when frames take longer than about 26 ms.
+Speed on a real graphics card, Safari, Firefox, real phones, and Turntable and Night mown inside the game. The page lowers its resolution by itself when frames take longer than about 26 ms.

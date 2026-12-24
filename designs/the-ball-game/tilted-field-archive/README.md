@@ -2,8 +2,6 @@
 
 Archived 24 December 2026 for a later version of The Ball Game. The current version uses a flat 2D field, so none of this is in the game.
 
-Live copy: https://claude.ai/artifact/YUimh8SQ68FywqmzoFxYny (the files here work without it)
-
 ## What is in this folder
 
 | File | What it is |
