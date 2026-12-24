@@ -4,7 +4,7 @@ A browser football game. A black 3D football, lit along its seams in cyan, sits 
 
 ![The main menu](images/tbg-home.jpg)
 
-**Source:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `218a1cc`, 24 December 2026. **Status:** complete, except that the create account and player setup pages are being revised.
+**Source:** [kapa11/The-Ball-Game](https://github.com/kapa11/The-Ball-Game), branch `ui` at `3f89984`, 24 December 2026. **Status:** complete.
 
 | Document | Contents |
 |---|---|

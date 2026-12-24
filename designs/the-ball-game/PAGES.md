@@ -2,7 +2,7 @@
 
 Every page, with its layout and the reason for it. The components named here are described in [COMPONENTS.md](COMPONENTS.md).
 
-Source paths are relative to `client/src/` in the game at commit `218a1cc`. Screenshots are 1280 × 720 windows with sample data. `main.ts` opens the pages: it closes the current one, then mounts the next.
+Source paths are relative to `client/src/` in the game at commit `3f89984`. Screenshots are 1280 × 720 windows with sample data. `main.ts` opens the pages: it closes the current one, then mounts the next.
 
 | Page | Ball | Layout | `view` | Source |
 |---|---|---|---|---|
@@ -48,21 +48,17 @@ The ball is on the left and the form on the right, so the page opens with the ga
 
 ![Create an account](images/tbg-signup.jpg)
 
-The ball is in the middle, with identity fields on the left and password fields on the right. Splitting the fields keeps five of them within the window. The ball is smaller here to give them room.
+The ball is in the middle, with the email on the left and the two password fields on the right. The email line sits midway between the password lines, so the uneven sides stay balanced. The page asks only for what an account needs. The display name and username come after the first sign-in, on the player setup page.
 
 **States:** Field errors appear above the main button.
-
-This page is being revised in the game. The screenshot shows it at `218a1cc`.
 
 ## Set up your player
 
 ![Set up your player](images/tbg-setup.jpg)
 
-One field on each side of the ball, with Save below. The page appears after sign-in when the account has no player yet.
+Display name on the left and username on the right, both empty, with Save below. The page appears after sign-in when the account has no player yet.
 
 **States:** Username taken, saving.
-
-This page is being revised in the game. The screenshot shows it at `218a1cc`.
 
 ## Forgot password
 

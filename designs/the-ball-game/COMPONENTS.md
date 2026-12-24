@@ -2,7 +2,7 @@
 
 Every building block, with an image, its behaviour and its source. The rules, colours and type sizes are in [DESIGN.md](DESIGN.md), and the pages that use these blocks are in [PAGES.md](PAGES.md).
 
-Source paths are relative to `client/src/` in the game at commit `218a1cc`. Files marked † are also in [source/](source/). Styles marked ‡ are in [starter/ball-game.css](starter/ball-game.css). The match files are adapted to build without the rest of the game.
+Source paths are relative to `client/src/` in the game at commit `3f89984`. Files marked † are also in [source/](source/). Styles marked ‡ are in [starter/ball-game.css](starter/ball-game.css). The match files are adapted to build without the rest of the game.
 
 | Component | Source in the game | Main interface |
 |---|---|---|
