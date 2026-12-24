@@ -1,0 +1,1487 @@
+/* ==========================================================================
+   TBG — The Ball Game | Global Styles
+   ========================================================================== */
+
+:root {
+  /*
+    What colours mean, on every page.
+    Cyan is the usual accent: the ball's lines, the timeline. Orange and blue are the teams and
+    nothing else, and orange is always the server's RED team. Green is a win and yellow a loss.
+    Red is only for something that went wrong. What the player has picked or switched on is
+    neon green. The ball's own colours are in scene/BallScene.ts.
+  */
+  --accent: #78dcee;
+  --pick: #5dff7a;
+  --win: #5dff7a;
+  --loss: #f0cc34;
+  --wrong: #ff7088;
+  --orange: #ffab73;
+  --orange-line: #8a5130;
+  --orange-lit: #ff8f45;
+  --orange-glow: #ff6d1f;
+  --blue: #93c4ff;
+  --blue-line: #3d6187;
+  --blue-lit: #74b2ff;
+  --blue-glow: #4a94f5;
+
+  --bg-void: #060907;
+
+  --pitch-green: #22c55e;
+  --pitch-green-bright: #4ade80;
+
+  --text-primary: #f3f7f4;
+  --text-secondary: #98a89d;
+  --text-muted: #5c6e62;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* The ball and wall fill the page, however tall it is. */
+body {
+  position: relative;
+}
+
+#app {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   Game View Container & Top HUD Bar
+   ========================================================================== */
+
+.tbg-game-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 950;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.tbg-game-hud {
+  grid-column: 3;
+  justify-self: end;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 10px 6px 14px;
+  background: rgba(11, 17, 13, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.tbg-hud-room {
+  padding-right: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--pitch-green-bright);
+  font-size: 0.72rem;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbg-hud-user {
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbg-signout-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.tbg-signout-btn:hover {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.tbg-game-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #070b09;
+  overflow: hidden;
+}
+
+.tbg-game-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ==========================================================================
+   Live Match Scoreboard HUD Overlay
+   ========================================================================== */
+
+.tbg-live-scoreboard {
+  grid-column: 2;
+  justify-self: center;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 16px;
+  background: rgba(8, 13, 10, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.tbg-live-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tbg-live-team-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.tbg-live-team--red .tbg-live-team-dot {
+  background: var(--orange-lit);
+  box-shadow: 0 0 8px var(--orange-glow);
+}
+
+.tbg-live-team--blue .tbg-live-team-dot {
+  background: #3b82f6;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.7);
+}
+
+.tbg-live-team-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+.tbg-live-score {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1;
+  min-width: 1.4ch;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.tbg-live-clock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tbg-live-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--pitch-green-bright);
+  line-height: 1.1;
+}
+
+.tbg-live-clock--urgent {
+  color: #f87171;
+}
+
+.tbg-live-limit {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1120px) {
+  .tbg-game-topbar {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .tbg-game-hud {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    padding: 5px 8px 5px 12px;
+    gap: 6px;
+  }
+
+  .tbg-live-scoreboard {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+    padding: 5px 14px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  .tbg-hud-room {
+    display: none;
+  }
+
+  .tbg-live-scoreboard {
+    gap: 10px;
+    padding: 5px 12px;
+  }
+
+  .tbg-live-score {
+    font-size: 1.15rem;
+  }
+
+  .tbg-live-clock {
+    font-size: 0.98rem;
+  }
+}
+
+canvas {
+  display: block;
+  margin: 0 auto;
+  max-width: 100vw;
+  max-height: 100vh;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   Ball and Wall Background (scene/background.ts)
+   ========================================================================== */
+
+.tbg-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  visibility: hidden;
+}
+
+[data-scene="on"] .tbg-scene {
+  visibility: visible;
+}
+
+/* The halo round the ball, and lines to it from the fields. */
+.tbg-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #06080a;
+  fill: none;
+  stroke: #40545e;
+  stroke-width: 1;
+  pointer-events: none;
+  animation: tbg-page-arrive 0.8s ease-out backwards;
+}
+
+.tbg-lines:not([data-on]) {
+  display: none;
+}
+
+[data-scene="on"] .tbg-lines {
+  background: none;
+}
+
+.tbg-lines .tbg-lines-red {
+  stroke: var(--orange-line);
+}
+
+.tbg-lines .tbg-lines-blue {
+  stroke: var(--blue-line);
+}
+
+.tbg-lines .tbg-lit {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px var(--accent));
+}
+
+.tbg-lines .tbg-lit.tbg-lines-red {
+  stroke: var(--orange-lit);
+  filter: drop-shadow(0 0 5px var(--orange-glow));
+}
+
+.tbg-lines .tbg-lit.tbg-lines-blue {
+  stroke: var(--blue-lit);
+  filter: drop-shadow(0 0 5px var(--blue-glow));
+}
+
+/* They go quickly when the page changes, and come back once the ball has moved. */
+.tbg-lines-fields {
+  opacity: 0;
+  transition: opacity 0.13s;
+}
+
+.tbg-lines-fields[data-on] {
+  opacity: 1;
+  transition-duration: 0.35s;
+}
+
+.tbg-lines-fields circle {
+  fill: #06080a;
+}
+
+.tbg-lines .tbg-lines-reach {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+[data-scene-drag] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Pages Around the Ball (ui/page.ts): start-up, sign in, create account,
+   email and password pages, player setup
+   ========================================================================== */
+
+.tbg-page {
+  --text: #f2fbff;
+  --dim: #afc0c9;
+  --soft: #d5e2e8;
+  --rule: #526873;
+  /* What could be picked, and buttons that can't be pressed yet. */
+  --off: #8b9ca6;
+  /* The empty square that the ball and its halo sit in. */
+  --ball: min(53vh, 34vw, 29.75rem);
+  /* The room to each side of it. */
+  --beside: clamp(1.9rem, 4.5vw, 5.6rem);
+
+  position: relative;
+  flex: 1;
+  display: grid;
+  /* The ball stays in the middle, whatever is above and below it. */
+  grid-template:
+    "leave top corner" minmax(min-content, 1fr)
+    "left ball right" auto
+    "low-left low low-right" minmax(min-content, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+  width: 100%;
+  min-height: 33rem;
+  padding: 1.5rem clamp(1.5rem, 4.5vw, 5rem) 1.6rem;
+  color: var(--text);
+  font: 500 1.1rem/1.35 "Chakra Petch", "Segoe UI", sans-serif;
+  /* Letters the same height in any font. After font, which would reset it. */
+  font-size-adjust: 0.49;
+  cursor: grab;
+  touch-action: pan-y;
+  animation: tbg-page-arrive 0.8s ease-out backwards;
+}
+
+@keyframes tbg-page-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.tbg-page * {
+  min-width: 0;
+}
+
+/* The form's parts take their places on the page's grid. */
+.tbg-page-form {
+  display: contents;
+}
+
+.tbg-page-leave {
+  grid-area: leave;
+  justify-self: start;
+}
+
+.tbg-page-corner {
+  grid-area: corner;
+  justify-self: end;
+}
+
+.tbg-page-top {
+  grid-area: top;
+  justify-self: center;
+  text-align: center;
+}
+
+.tbg-page-low {
+  grid-area: low;
+  align-self: end;
+  justify-self: center;
+  max-width: 34rem;
+  text-align: center;
+}
+
+.tbg-page-left,
+.tbg-page-right {
+  align-self: center;
+  width: 100%;
+  max-width: 19rem;
+}
+
+.tbg-page-left {
+  grid-area: left;
+  justify-self: end;
+}
+
+.tbg-page-right {
+  grid-area: right;
+}
+
+.tbg-page-ball {
+  grid-area: ball;
+  align-self: center;
+  width: var(--ball);
+  height: var(--ball);
+  margin: 0.8rem var(--beside);
+}
+
+/* More fields need more room. */
+.tbg-page:is(.tbg-page--signup, .tbg-page--reset-password) {
+  --ball: min(48vh, 31vw, 27rem);
+  --beside: clamp(2.5rem, 6vw, 7rem);
+}
+
+.tbg-page-text {
+  grid-area: text;
+  align-self: center;
+  width: 100%;
+  max-width: 25rem;
+}
+
+/* The ball to the left of the words, */
+.tbg-page:has(.tbg-page-ball--left) {
+  --ball: min(66vh, 42vw, 38rem);
+  grid-template: "ball text" 1fr / auto minmax(0, 1fr);
+}
+
+.tbg-page-ball--left {
+  margin-left: clamp(0rem, 5vw, 9rem);
+}
+
+/* to their right, */
+.tbg-page:has(.tbg-page-ball--right) {
+  --ball: min(62vh, 40vw, 36rem);
+  grid-template: "text ball" 1fr / minmax(0, 1fr) auto;
+}
+
+.tbg-page-text--right {
+  justify-self: end;
+}
+
+.tbg-page-ball--right {
+  margin-right: clamp(0rem, 5vw, 9rem);
+}
+
+/* or above them. */
+.tbg-page:has(.tbg-page-ball--above) {
+  --ball: min(38vh, 24rem);
+  grid-template: "ball" auto "text" auto / minmax(0, 1fr);
+  align-content: center;
+}
+
+.tbg-page-ball--above {
+  margin: 0 auto 1rem;
+}
+
+/* The same height in every state, so the ball doesn't move when a message appears. */
+.tbg-page-text--above {
+  align-self: start;
+  justify-self: center;
+  min-height: 21.5rem;
+  max-width: 30rem;
+  text-align: center;
+}
+
+/* Rooms: the way back above, then the same two halves. */
+.tbg-page--create:has(.tbg-page-ball--right) {
+  --ball: min(61.8vh, 39.7vw, 35.3rem);
+  grid-template: "leave leave" auto "text ball" 1fr / minmax(0, 1fr) auto;
+}
+
+.tbg-page--join:has(.tbg-page-ball--left) {
+  --ball: min(61.8vh, 39.7vw, 35.3rem);
+  grid-template: "leave leave" auto "ball text" 1fr / auto minmax(0, 1fr);
+}
+
+.tbg-page:is(.tbg-page--create, .tbg-page--join) {
+  --beside: calc(clamp(2.5rem, 6vw, 7rem) - var(--ball) * 0.0468);
+}
+
+.tbg-page--create .tbg-page-ball--right {
+  margin-right: calc(clamp(0rem, 6vw, 9rem) - var(--ball) * 0.0468);
+}
+
+.tbg-page--join .tbg-page-ball--left {
+  margin-left: calc(clamp(0rem, 9vw, 14rem) - var(--ball) * 0.0468);
+}
+
+.tbg-page:is(.tbg-page--create, .tbg-page--join) .tbg-page-text {
+  max-width: 27rem;
+}
+
+/* Match history: the list bends round the ball. */
+.tbg-page--history {
+  --ball: min(53vh, 34.2vw, 29.75rem);
+  grid-template: "leave top corner" auto "ball list list" 1fr / auto minmax(0, 1fr) auto;
+}
+
+.tbg-page--history .tbg-page-ball {
+  margin-inline: calc(clamp(0rem, 3vw, 5rem) - var(--ball) * 0.0468) 0;
+}
+
+/* The halo's square is wider than the ball needs, so the words start a little inside it. */
+.tbg-page--history :is(.tbg-page-top, .tbg-page-list) {
+  margin-left: calc(var(--ball) * -0.0468);
+}
+
+.tbg-page--history .tbg-page-list {
+  width: calc(100% + var(--ball) * 0.0468);
+}
+
+.tbg-page--history .tbg-page-top {
+  justify-self: start;
+  padding-left: 4.6rem;
+}
+
+.tbg-page-list {
+  position: relative;
+  grid-area: list;
+  align-self: center;
+  width: 100%;
+  max-width: 46rem;
+  touch-action: none;
+}
+
+.tbg-page h1 {
+  font-size: 2.4rem;
+  line-height: 1.15;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.tbg-page h1.tbg-page-title--big {
+  font-size: 3rem;
+}
+
+.tbg-page h1.tbg-page-note {
+  font-size: 1.15rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.tbg-page-text h1 {
+  margin-bottom: 1.3rem;
+}
+
+.tbg-page-note {
+  color: var(--soft);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.tbg-page-text .tbg-page-note {
+  margin-bottom: 1rem;
+}
+
+.tbg-page-text--above :is(h1, .tbg-page-note) {
+  margin-bottom: 0.6rem;
+}
+
+.tbg-page button {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.tbg-page button.tbg-page-main {
+  min-height: 3rem;
+  font-size: 1.5rem;
+}
+
+.tbg-page-text button.tbg-page-main {
+  margin-top: 0.4rem;
+}
+
+.tbg-page-text--above button.tbg-page-main {
+  margin-top: 0;
+}
+
+.tbg-page button.tbg-page-quiet {
+  min-height: 2.75rem;
+  color: var(--soft);
+}
+
+.tbg-page button:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"], .tbg-page-item) {
+  color: #fff;
+}
+
+.tbg-page button:is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+}
+
+.tbg-page button.tbg-page-main:is(:disabled, [aria-disabled="true"]) {
+  color: var(--off);
+}
+
+.tbg-page button:focus-visible {
+  outline: 1px solid var(--soft);
+  outline-offset: 6px;
+  border-radius: 2px;
+}
+
+/* Something to go to. The one the ball is turned to is brighter. */
+.tbg-page button.tbg-page-item {
+  color: var(--dim);
+  transition: color 0.45s;
+}
+
+.tbg-page button.tbg-page-item[data-on] {
+  color: var(--text);
+}
+
+/* Something to pick, or to switch on. */
+.tbg-page button.tbg-page-pick {
+  color: var(--off);
+  font-weight: 400;
+}
+
+.tbg-page :is(button[aria-pressed="true"], .tbg-page-set, .tbg-page-other) {
+  color: var(--pick);
+  font-weight: 700;
+}
+
+/* As wide as its boldest words, so nothing moves when they change. */
+.tbg-page button[data-bold]::after {
+  content: attr(data-bold);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  visibility: hidden;
+}
+
+/* How a match ended for the player. */
+.tbg-page [data-outcome="WIN"] {
+  --ended: var(--win);
+}
+
+.tbg-page [data-outcome="LOSS"] {
+  --ended: var(--loss);
+}
+
+.tbg-page :is(h1, .tbg-page-item[data-on] > span)[data-outcome] {
+  color: var(--ended, inherit);
+}
+
+.tbg-page-item:not([data-on]) > [data-outcome]:is([data-outcome="WIN"], [data-outcome="LOSS"]) {
+  color: color-mix(in srgb, var(--ended) 55%, var(--off));
+}
+
+.tbg-page :is([role="alert"]:not([data-calm]), [data-wrong]) {
+  color: var(--wrong);
+}
+
+html:not([data-keys]) .tbg-page-item:focus-visible {
+  outline: 0;
+}
+
+.tbg-page--home {
+  --beside: calc(clamp(2.5rem, 6vw, 7rem) - var(--ball) * 0.0468);
+  padding-top: 3.05rem;
+}
+
+.tbg-page--home .tbg-page-top {
+  margin-top: -1.55rem;
+}
+
+.tbg-page--home :is(.tbg-page-left, .tbg-page-right) {
+  display: grid;
+  gap: clamp(4rem, 16vh, 9rem);
+}
+
+.tbg-page--home button.tbg-page-item {
+  min-height: 3.4rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.tbg-page--home .tbg-page-left button.tbg-page-item {
+  text-align: right;
+}
+
+.tbg-page--home .tbg-page-right button.tbg-page-item {
+  text-align: left;
+}
+
+.tbg-page button.tbg-page-match {
+  display: grid;
+  grid-template-columns: 6.9rem var(--score, 4.2rem) minmax(0, 1fr) var(--day, 4rem);
+  gap: 0 1rem;
+  align-items: center;
+  width: calc(100% - 5rem);
+  height: 3.1rem;
+  font-size: 1.25rem;
+  text-align: left;
+}
+
+.tbg-page-match span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Words in the list's place, or just under it. */
+.tbg-page-say {
+  padding-left: 4rem;
+}
+
+.tbg-page-rows + .tbg-page-say {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0 1.5rem;
+  min-height: 2.75rem;
+}
+
+.tbg-page-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-bottom: 1.2rem;
+  color: var(--soft);
+}
+
+.tbg-page-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.85rem;
+}
+
+.tbg-page button.tbg-page-pick {
+  height: 2.6rem;
+  font-size: 1.2rem;
+}
+
+/* On its own row, below the main button. */
+.tbg-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2rem;
+}
+
+.tbg-page-low .tbg-page-links,
+.tbg-page-text--above .tbg-page-links {
+  justify-content: center;
+}
+
+/* Fields sit on the lines drawn by scene/background.ts, or on a border where there are none. */
+.tbg-page-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.8rem;
+  color: var(--soft);
+  text-align: left;
+  transition: border-color 0.4s;
+}
+
+.tbg-page-field label {
+  grid-column: 1 / -1;
+  font-size: 1.05rem;
+}
+
+.tbg-page-field input {
+  width: 100%;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  caret-color: var(--text);
+  font: inherit;
+  font-size: 1.3rem;
+}
+
+/* Hidden like a password. */
+.tbg-page-secret:not([data-shown]) {
+  -webkit-text-security: disc;
+}
+
+/* Browsers paint saved logins as a pale box. Hold that off, so the wall stays visible. */
+.tbg-page-field input:is(:autofill, :autofill:hover, :autofill:focus) {
+  -webkit-text-fill-color: var(--text);
+  filter: none;
+  transition: background-color 0s 99999s;
+}
+
+.tbg-page-field + .tbg-page-field {
+  margin-top: 1.4rem;
+}
+
+.tbg-page:is(.tbg-page--create, .tbg-page--join) h1 {
+  margin-bottom: 1.6rem;
+}
+
+.tbg-page-text .tbg-page-field {
+  margin-bottom: 1.7rem;
+}
+
+.tbg-page-text .tbg-page-field + .tbg-page-field {
+  margin-top: 0;
+}
+
+.tbg-page-text--above .tbg-page-field {
+  max-width: 21rem;
+  margin-inline: auto;
+}
+
+.tbg-page-field:not([data-line]) {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Two teams: names on lines that run to the ball. */
+.tbg-page h2 {
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.tbg-page-red {
+  color: var(--orange);
+}
+
+.tbg-page-blue {
+  color: var(--blue);
+}
+
+.tbg-page ul {
+  list-style: none;
+}
+
+.tbg-page-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbg-page li small {
+  flex: none;
+  font-size: 1rem;
+  color: var(--soft);
+}
+
+.tbg-page li small[data-ready] {
+  color: var(--text);
+}
+
+.tbg-page-seats li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  height: 2.9rem;
+  padding-top: 0.85rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+/* When it's tight, long names shorten first, then "you, host". */
+.tbg-page-seats .tbg-page-name {
+  flex-shrink: 100000;
+  min-width: 2.75rem;
+}
+
+.tbg-page-seats small:not(:last-child) {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbg-page-seats .tbg-page-open {
+  color: var(--dim);
+}
+
+.tbg-page-seats small:last-child {
+  margin-left: auto;
+}
+
+.tbg-page:is(.tbg-page--lobby, .tbg-page--results) {
+  --beside: calc(clamp(2.5rem, 6vw, 7rem) - var(--ball) * 0.0468);
+  grid-template:
+    "leave top corner" auto
+    "left ball right" 1fr
+    "low-left low low-right" auto / minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+/* Long words above and below the ball don't push the teams aside. */
+.tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-top {
+  grid-column: 1 / -1;
+  padding-inline: 6.5rem;
+}
+
+.tbg-page--lobby .tbg-page-low {
+  width: 0;
+  min-width: 100%;
+}
+
+.tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-left {
+  text-align: right;
+}
+
+.tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-left li {
+  flex-direction: row-reverse;
+}
+
+.tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-left small:last-child {
+  margin: 0 auto 0 0;
+}
+
+/* The lobby's settings, and what the match is waiting for. */
+.tbg-page-low-left {
+  grid-area: low-left;
+  align-self: start;
+}
+
+.tbg-page-low-right {
+  grid-area: low-right;
+  align-self: start;
+  justify-self: end;
+  text-align: right;
+}
+
+.tbg-page-low-right .tbg-page-options {
+  justify-content: flex-end;
+}
+
+.tbg-page-rule {
+  color: var(--soft);
+}
+
+.tbg-page-set {
+  display: block;
+  font-size: 1.2rem;
+  line-height: 2.6rem;
+}
+
+.tbg-page input.tbg-page-other {
+  width: 3rem;
+  height: 2.6rem;
+  /* For the browser's own up and down buttons. */
+  color-scheme: dark;
+  border: 0;
+  border-bottom: 1px solid var(--text);
+  background: none;
+  font: inherit;
+  font-size: 1.2rem;
+}
+
+.tbg-page input.tbg-page-other:focus-visible {
+  outline: 1px solid var(--soft);
+  outline-offset: 6px;
+  border-radius: 2px;
+}
+
+.tbg-page [hidden] {
+  display: none;
+}
+
+.tbg-page-go {
+  display: flex;
+  justify-content: center;
+  gap: 0 2.2rem;
+  white-space: nowrap;
+}
+
+/* Room for the keyboard outline, clear of the words below. */
+.tbg-page-go button.tbg-page-main {
+  margin-inline: -0.6rem;
+  padding-inline: 0.6rem;
+}
+
+.tbg-page-go button.tbg-page-main:focus-visible {
+  outline-offset: -4px;
+}
+
+.tbg-page-why {
+  min-height: 1.6rem;
+  color: var(--soft);
+}
+
+/* Goals */
+.tbg-page-score {
+  display: block;
+  font-size: min(clamp(6rem, 20vh, 10rem), 16vw);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.tbg-page-score[data-lost] {
+  color: var(--dim);
+}
+
+/* The heading takes the focus when the result comes, but nothing can be done with it. */
+.tbg-page h1:focus {
+  outline: 0;
+}
+
+/* Room for the result while it is on its way, so the ball doesn't move when it comes. */
+.tbg-page--results .tbg-page-top {
+  min-height: 3.45rem;
+}
+
+.tbg-page--results .tbg-page-low {
+  min-height: 3rem;
+}
+
+/* A match from the history. The ball is where it was there. */
+.tbg-page--details:has(.tbg-page-ball--left) {
+  --ball: min(53vh, 34.2vw, 29.75rem);
+  grid-template: "leave corner" 2.76rem "ball text" 1fr / auto minmax(0, 1fr);
+}
+
+.tbg-page--details .tbg-page-ball--left {
+  margin-left: calc(clamp(0rem, 3vw, 5rem) - var(--ball) * 0.0468);
+  margin-right: calc(
+    clamp(2.5rem, 6vw, 7rem) + clamp(0rem, 2vw, 4rem) - clamp(0rem, 3vw, 5rem) - var(--ball) *
+      0.0468
+  );
+}
+
+.tbg-page--details .tbg-page-text {
+  max-width: 36rem;
+}
+
+.tbg-page--details .tbg-page-text :is(h1, .tbg-page-note) {
+  margin: 0;
+}
+
+.tbg-page-halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.tbg-page-half {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 1.4rem;
+  align-items: end;
+}
+
+.tbg-page-half .tbg-page-score {
+  grid-row: 1 / 3;
+  font-size: 7rem;
+  line-height: 0.95;
+}
+
+.tbg-page-half .tbg-page-score[data-long] {
+  font-size: 5rem;
+  line-height: 1.33;
+}
+
+.tbg-page-half li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 1.2rem;
+}
+
+@media (max-width: 60rem) {
+  .tbg-page--home button.tbg-page-item {
+    font-size: 1.7rem;
+  }
+
+  .tbg-page h1.tbg-page-title--big {
+    font-size: 2.4rem;
+  }
+
+  .tbg-page-half {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tbg-page-half .tbg-page-score {
+    grid-row: auto;
+  }
+}
+
+/* From the start of the match to its end, with a mark where someone left. */
+.tbg-page-time {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+}
+
+.tbg-page-time > * {
+  margin-top: 1.6rem;
+}
+
+.tbg-page-times {
+  position: relative;
+  height: 1.5px;
+  background: var(--accent);
+  box-shadow: 0 0 8px -1px var(--accent);
+}
+
+.tbg-page-times i {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: #06080a;
+}
+
+.tbg-page-times span {
+  position: absolute;
+  bottom: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding-bottom: 0.7rem;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tbg-page--details .tbg-page-text .tbg-page-id {
+  margin-top: 0.7rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+/* One column, with the ball above the words. scene/background.ts uses the same width. */
+@media (max-width: 45rem) {
+  /* The first two rows are the same on every page, so the ball is too. */
+  .tbg-page {
+    --ball: min(30vh, 66vw);
+    grid-template:
+      "leave corner" 2.75rem
+      "top top" 2.75rem
+      "ball ball" auto
+      "left left" auto
+      "right right" auto
+      "low low" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    padding: 1rem 1.4rem;
+  }
+
+  .tbg-page:has(.tbg-page-text) {
+    --ball: min(30vh, 66vw);
+    grid-template:
+      "leave" 5.5rem
+      "ball" auto
+      "text" 1fr / minmax(0, 1fr);
+    align-content: normal;
+  }
+
+  .tbg-page.tbg-page--reset-password {
+    --ball: min(30vh, 66vw);
+  }
+
+  .tbg-page.tbg-page--signup {
+    --ball: min(22vh, 60vw);
+  }
+
+  .tbg-page .tbg-page-ball {
+    margin: 0.4rem auto 1.2rem;
+  }
+
+  .tbg-page-low {
+    align-self: center;
+    margin-top: 0.6rem;
+  }
+
+  .tbg-page:not(.tbg-page--loose) .tbg-page-low {
+    align-self: start;
+  }
+
+  .tbg-page :is(.tbg-page-left, .tbg-page-right, .tbg-page-text) {
+    align-self: start;
+    justify-self: center;
+    max-width: 21rem;
+  }
+
+  .tbg-page .tbg-page-text {
+    align-self: center;
+    min-height: 0;
+  }
+
+  .tbg-page:is(.tbg-page--create, .tbg-page--join) .tbg-page-text {
+    max-width: 27rem;
+  }
+
+  .tbg-page:is(.tbg-page--create, .tbg-page--join) h1 {
+    margin-bottom: 1rem;
+  }
+
+  .tbg-page-size {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* The four menu items in one column, in their own order. */
+  .tbg-page.tbg-page--home {
+    grid-template:
+      "." 2.75rem
+      "top" 2.75rem
+      "ball" auto / minmax(0, 1fr);
+    grid-auto-rows: minmax(3.4rem, 1fr);
+    padding-top: 1rem;
+  }
+
+  .tbg-page--home .tbg-page-top {
+    margin-top: 0;
+  }
+
+  .tbg-page--home :is(.tbg-page-left, .tbg-page-right) {
+    display: contents;
+  }
+
+  .tbg-page--home button.tbg-page-item.tbg-page-item {
+    grid-row: calc(4 + var(--item));
+    place-self: center;
+    text-align: center;
+  }
+
+  .tbg-page.tbg-page--history {
+    grid-template:
+      "leave corner" 2.75rem
+      "top top" 2.75rem
+      "ball ball" auto
+      "list list" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tbg-page--history :is(.tbg-page-top, .tbg-page-list) {
+    margin-left: 0;
+  }
+
+  .tbg-page--history .tbg-page-top {
+    justify-self: center;
+    padding: 0;
+  }
+
+  .tbg-page--history .tbg-page-list {
+    width: 100%;
+    padding-block: 2.75rem;
+  }
+
+  .tbg-page button.tbg-page-match {
+    grid-template-columns: 6rem var(--score, 3.6rem) minmax(0, 1fr) var(--day, 3.6rem);
+    gap: 0 0.5rem;
+    width: 100%;
+    height: 2.75rem;
+    font-size: 1.1rem;
+  }
+
+  .tbg-page-say,
+  .tbg-page-rows + .tbg-page-say {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    justify-content: center;
+    padding: 0;
+    text-align: center;
+  }
+
+  /* Teams stay side by side, under the ball. */
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) {
+    --ball: min(30vh, 66vw);
+    grid-template:
+      "leave corner" 2.75rem
+      "top top" auto
+      "ball ball" auto
+      "left right" auto
+      "low low" auto
+      "low-left low-left" auto
+      "low-right low-right" auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 1.4rem;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-top {
+    padding-inline: 0;
+  }
+
+  .tbg-page.tbg-page--results {
+    grid-template-rows: 2.75rem minmax(2.75rem, auto) auto auto 1fr;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) :is(.tbg-page-left, .tbg-page-right) {
+    max-width: none;
+    text-align: left;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-seats li {
+    flex-direction: row;
+    border-bottom: 1px solid var(--rule);
+    font-size: 1.1rem;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-seats small:last-child {
+    margin: 0 0 0 auto;
+  }
+
+  .tbg-page-seats small:not(:last-child) {
+    display: none;
+  }
+
+  .tbg-page.tbg-page--results .tbg-page-low {
+    align-self: center;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) :is(.tbg-page-low-left, .tbg-page-low-right) {
+    justify-self: center;
+    text-align: center;
+  }
+
+  .tbg-page:is(.tbg-page--lobby, .tbg-page--results) .tbg-page-options {
+    justify-content: center;
+  }
+
+  .tbg-page-score {
+    font-size: 5rem;
+  }
+
+  .tbg-page.tbg-page--details:has(.tbg-page-text) {
+    --ball: min(30vh, 66vw);
+    grid-template:
+      "leave corner" 5.5rem
+      "ball ball" auto
+      "text text" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tbg-page--details .tbg-page-leave,
+  .tbg-page--details .tbg-page-corner {
+    align-self: start;
+  }
+
+  .tbg-page.tbg-page--details .tbg-page-text {
+    max-width: none;
+  }
+
+  .tbg-page-half .tbg-page-score {
+    font-size: 4.5rem;
+  }
+
+  .tbg-page h1,
+  .tbg-page h1.tbg-page-title--big {
+    font-size: 2.1rem;
+  }
+
+  .tbg-page-field {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .tbg-page-right .tbg-page-field,
+  .tbg-page-field + .tbg-page-field {
+    margin-top: 1.1rem;
+  }
+}
+
+/* The smallest phones: room for a name next to "Reconnecting". */
+@media (max-width: 22rem) {
+  .tbg-page .tbg-page-seats li {
+    gap: 0.4rem;
+  }
+
+  .tbg-page .tbg-page-seats small {
+    font-size: 0.85rem;
+  }
+
+  .tbg-page-seats .tbg-page-name {
+    min-width: 2rem;
+  }
+}
+
+.tbg-page-field:focus-within {
+  border-color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbg-page,
+  .tbg-lines {
+    animation: none;
+  }
+
+  .tbg-lines-fields {
+    transition: none;
+  }
+
+  .tbg-page :is(button, .tbg-page-field) {
+    transition: none;
+  }
+}

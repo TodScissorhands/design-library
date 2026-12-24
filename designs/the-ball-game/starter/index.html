@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ball Game starter</title>
+<link rel="stylesheet" href="ball-game.css">
+</head>
+<body>
+<!-- A menu and a form, made with the game's own layout functions. Change PAGES to begin. -->
+<div id="app"></div>
+<script src="ball-game.js"></script>
+<script>
+const { background, frame, beside, pageField, bindPasswordToggles, bindPointing, markChosen, showFocus } = BallGame;
+const item = (i, name, side) => `<button type="button" class="tbg-page-item" data-item="${i}" style="--item: ${i}" data-line="${side}" data-dim>${name}</button>`;
+const PAGES = {
+  // The ball in the middle, words on each side. The view tells the ball how to behave.
+  home: {
+    view: "home",
+    markup: frame({
+      top: `<h1 class="tbg-page-note">Good evening</h1>`,
+      left: item(0, "A form", "left") + item(2, "Third", "left"),
+      right: item(1, "Second", "right") + item(3, "Fourth", "right"),
+    }),
+  },
+  // The ball beside the words. Fields draw a line to it, and light up as you type.
+  create: {
+    view: "loose",
+    markup: `<form class="tbg-page-form"><div class="tbg-page-leave"><button type="button" class="tbg-page-quiet" data-back>Back</button></div>` +
+      beside("right", `<h1>A form</h1>
+        ${pageField({ id: "name", name: "name", label: "Name", type: "text", autocomplete: "off", line: "left" })}
+        ${pageField({ id: "secret", name: "secret", label: "Password", type: "secret", autocomplete: "off", line: "left" })}
+        <button type="submit" class="tbg-page-main">Save</button>`) + `</form>`,
+  },
+};
+let screen = null;
+function open(name) {
+  const page = PAGES[name];
+  screen?.remove();
+  screen = document.createElement("main");
+  screen.className = `tbg-page tbg-page--${name}`;
+  screen.innerHTML = page.markup;
+  document.getElementById("app").append(screen);
+  background.show(page.view, screen);
+  bindPasswordToggles(screen);
+  const items = [...screen.querySelectorAll(".tbg-page-item")].sort((a, b) => a.dataset.item - b.dataset.item);
+  bindPointing(items);
+  items.forEach((element, i) => {
+    element.addEventListener("focus", () => { markChosen(items, i); background.set({ choice: i }); });
+    element.addEventListener("click", () => { if (i === 0) open("create"); });
+  });
+  screen.querySelector("[data-back]")?.addEventListener("click", () => open("home"));
+  screen.querySelector("form")?.addEventListener("submit", (event) => event.preventDefault());
+  showFocus(false);
+  (items[0] ?? screen.querySelector("input"))?.focus({ preventScroll: true });
+}
+addEventListener("keydown", (event) => { if (event.key === "Tab") showFocus(true); if (event.key === "Escape") open("home"); });
+open("home");
+</script>
+</body>
+</html>

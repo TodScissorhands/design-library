@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neon match field</title>
+<meta name="claude:search" content="Three flat football pitches for a top-down browser football game, seen from straight above. Dark floors with depth, soft cyan or white neon lines, ring-shaped orange and blue players that show which way they face, and a rolling ball. A three-a-side match runs live, and you can take over one player with the arrow keys or by touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;700&amp;display=swap">
+<style>
+:root { color-scheme: dark; --text: #f2fbff; --dim: #a9bcc6; --pick: #5dff6b; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: #030504; color: var(--text); font: 500 1rem/1.4 'Chakra Petch', 'Segoe UI', sans-serif; overflow-x: hidden; }
+#stage { position: relative; flex: 1; min-height: 15rem; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+canvas:focus-visible { outline: 1px solid var(--dim); outline-offset: -4px; }
+#none { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; }
+[hidden] { display: none !important; }
+footer { padding: .4rem max(1.5rem, 3vw) 1rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 3rem; align-items: start; }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.row { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--dim); cursor: pointer; }
+button:hover { color: var(--text); }
+button[aria-pressed=true] { color: var(--pick); font-weight: 700; }
+button:focus-visible { outline: 1px solid var(--dim); outline-offset: 4px; }
+#fields button { font-size: 1.3rem; }
+p { margin: 0; max-width: 62ch; color: #d3e0e7; min-height: 2.8em; }
+#how { color: var(--dim); min-height: 0; max-width: 34ch; text-align: right; }
+#opts { justify-content: flex-end; }
+@media (max-width: 860px) { footer { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; } #opts { justify-content: flex-start; } #how { text-align: left; } p { min-height: 0; } #fields button { font-size: 1.12rem; } .row { column-gap: 1.2rem; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="Live football pitch, three a side"></canvas>
+  <div id="none" hidden>This preview needs WebGL 2 graphics, which this browser doesn’t offer.</div>
+</div>
+<footer>
+  <h1>Neon match field</h1>
+  <div>
+    <div class="row" id="fields" role="group" aria-label="Field"></div>
+    <p id="about"></p>
+  </div>
+  <div>
+    <div class="row" id="opts">
+      <div class="row" id="light" role="group" aria-label="Line colour"></div>
+    </div>
+    <p id="how">Arrow keys run, space kicks. Or hold on the pitch to run there and let go to kick.</p>
+  </div>
+</footer>
+
+<script id="bake" type="x-shader/x-fragment">#version 300 es
+// Draws the pitch markings and their glow into a texture, once. Every floor shares it.
+precision highp float;
+in vec2 uv;
+out vec4 A;                        // light strip, near glow, wide glow
+const vec2 H = vec2(525., 340.);
+vec3 lit;
+
+void strip(float d, float w) {
+  w *= .82;
+  lit.x = max(lit.x, smoothstep(w + .7, w - .7, d));
+  lit.y += w * exp(-d / 5.5) * .11; lit.z += w * exp(-d / 26.) * .022;
+}
+float box(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) - h; return abs(length(max(q, 0.)) + min(max(q.x, q.y), 0.)); }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0., 1.)); }
+
+// Every marking of a real pitch, as a distance and a width.
+void marks(vec2 p) {
+  vec2 q = abs(p);
+  float touch = box(p, vec2(0), H);
+  if (q.y < 60. ) touch = min(length(q - vec2(H.x, 60.)), abs(q.y - H.y));
+  float goal = min(seg(q, vec2(525, 60), vec2(575, 60)), seg(q, vec2(575, 60), vec2(575, 0)));
+  float mouth = seg(q, vec2(525, 0), vec2(525, 60));
+  float mid = seg(q, vec2(0, 91.5), vec2(0, 340));
+  float inner = seg(q, vec2(0, 0), vec2(0, 91.5));
+  float ring = abs(length(p) - 91.5);
+  float area = min(seg(q, vec2(360, 0), vec2(360, 201.6)), seg(q, vec2(360, 201.6), vec2(525, 201.6)));
+  float six = min(seg(q, vec2(470, 0), vec2(470, 91.6)), seg(q, vec2(470, 91.6), vec2(525, 91.6)));
+  vec2 s = q - vec2(415, 0);
+  float r = length(s), arc = q.x < 360. ? abs(r - 91.5) : 1e3;
+  float bow = smoothstep(.60, 1., -s.x / max(r, 1.));       // 1 at the middle of the D, 0 at its tips
+  float spot = length(s), kick = length(p);
+  vec2 k = H - q; float corner = (k.x > 0. && k.y > 0.) ? abs(length(k) - 14.) : 1e3;
+  float wT = 2.6, wM = 1.3, wR = 3.6, wA = 1.5, wS = 1.1, wB = mix(1., 3.2, bow);
+  strip(touch, wT); strip(goal, 2.); strip(mouth, 1.2); strip(mid, wM); strip(inner, 1.);
+  strip(ring, wR); strip(area, wA); strip(six, wS); strip(arc, wB); strip(corner, 1.2);
+  strip(max(spot - 2.5, 0.), 1.2); strip(max(kick - 4., 0.), 1.4);
+}
+void main() {
+  lit = vec3(0); marks((uv * 2. - 1.) * vec2(640, 426.667));
+  A = vec4(lit.x, sqrt(clamp(lit.yz, 0., 1.)), 1);
+}
+</script>
+
+<script id="frame" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform sampler2D uA, uTrail;
+uniform int uField;
+uniform vec2 uMid;            // centre of the canvas, in pixels
+uniform float uZoom, uTime, uWedge, uAim;
+uniform vec3 uGlow, uEdge;    // colour of the markings, colour of the boundary
+uniform vec4 uMen[6];         // x, y, team (0 orange, 1 blue), 1 when it is yours
+uniform vec2 uFace[6];
+uniform vec3 uBall;
+uniform mat3 uSpin;
+uniform vec4 uWave;           // x of the goal, radius, strength, team
+out vec4 o;
+const vec3 ORANGE = vec3(1., .36, .04), BLUE = vec3(.08, .34, 1.), COOL = vec3(.80, .95, 1.);
+const float BR = 10., PI = 3.14159265;
+float unit;                   // pitch units per pixel
+vec3 team(float t) { return t < .5 ? ORANGE : BLUE; }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+float band(float x, float w) { float a = max(unit / w * .8, .012), t = abs(fract(x / (2. * w)) - .5) * 2.; return smoothstep(.5 - a, .5 + a, t); }  // soft-edged stripes, 0 or 1
+
+// The floors. Each returns the colour of the surface alone; lines, players and ball come after.
+//   bd, bl: direction and distance to the ball      gl: how much light the lines throw here
+vec3 turntable(vec2 p, vec2 bd, float bl, float gl) {
+  float r = length(p), th = atan(p.y, p.x), odd = band(r, 34.);
+  float brush = .72 + .56 * noise(vec2(r * 1.15, 3.)) * (.8 + .4 * noise(vec2(r * .5, th * 5.)));
+  vec3 c = vec3(.013, .018, .020) + uGlow * .020 * odd;
+  float beam = pow(max(cos(th - uAim - (odd - .5) * .14), 0.), 40.) * uWedge, rest = pow(abs(cos(th - 1.05 + (odd - .5) * .3)), 12.);
+  c += (mix(uGlow, COOL, .4) * beam * .105 + uGlow * rest * .045) * brush * smoothstep(30., 130., r);
+  return c;
+}
+vec3 glass(vec2 p, vec2 bd, float bl, float gl) {
+  vec2 size = vec2(75, 85), q = p + vec2(0, 0), id = floor(q / size), f = (fract(q / size) - .5) * size;
+  float tone = hash(id + 7.), e = min(size.x * .5 - abs(f.x), size.y * .5 - abs(f.y));
+  vec3 c = vec3(.030, .038, .042) * (.82 + .36 * tone) + vec3(.010, .013, .015) * dot(f / size, vec2(-.6, .9));   // each slab catches the room a little differently
+  c *= .94 + .12 * noise(p * .8);
+  // Grip dots, printed on the glass. They pick up light from the lines, the ball and the players under them.
+  const float G = 7.5; vec2 d = (fract(p / G) - .5) * G; float dot_ = smoothstep(1.35 + unit, 1.35 - unit, length(d)) * smoothstep(3.2, 1.2, unit);
+  float near = exp(-bl * bl / 4200.);
+  vec3 k = vec3(.018, .024, .027) + uGlow * gl * 1.1 + COOL * near * .13;
+  for (int i = 0; i < 6; i++) { float m = length(p - uMen[i].xy); k += team(uMen[i].z) * .30 * exp(-m * m / 1500.); }
+  c += k * dot_;
+  c *= 1. - .75 * smoothstep(1.1 + unit * .5, .3, e); c += vec3(.030, .038, .042) * smoothstep(1. + unit, 0., abs(e - 2.2)) * .55;
+  return c;
+}
+vec3 mown(vec2 p, vec2 bd, float bl, float gl) {
+  const float W = 60.; vec2 u = vec2(.7071), v = vec2(.7071, -.7071);
+  float a = band(dot(p, u) + W * .5, W), b = band(dot(p, v) + W * .5, W);
+  vec2 lean = normalize(u * (a * 2. - 1.) + v * (b * 2. - 1.) * .8);
+  vec2 g = vec2(dot(p, lean), dot(p, vec2(-lean.y, lean.x)));
+  float blade = noise(g * vec2(.16, 1.1)) * .6 + noise(g * vec2(.3, 2.1) + 9.) * .4, soft = smoothstep(2.6, .8, unit);
+  blade = mix(.5, blade, soft);
+  // Grass leaning away from the light looks lighter, grass leaning into it looks darker. Here the ball is a light.
+  float away = -dot(lean, bd / max(bl, 1.)) * exp(-bl * bl / 60000.) * smoothstep(0., 40., bl);
+  float tone = .60 + .26 * (a + b) + .16 * dot(lean, vec2(.3, -.9));
+  return (vec3(.019, .028, .031) + uGlow * .014) * tone * (.45 + 1.1 * blade) * (1. + 1.15 * away) + COOL * .016 * max(away, 0.) * blade;
+}
+
+const float ICO = .5257, ICP = .8507;
+vec3 football(vec3 n) {
+  vec3 m = abs(uSpin * n);
+  float d = max(max(m.y * ICP + m.x * ICO, m.z * ICP + m.y * ICO), m.x * ICP + m.z * ICO);
+  return mix(vec3(1.), vec3(.05, .07, .08), smoothstep(.922, .942, d));
+}
+void main() {
+  vec2 p = (gl_FragCoord.xy - uMid) / uZoom, uv = p / vec2(1280, 853.333) + .5; unit = 1. / uZoom;
+  vec4 a = texture(uA, uv); vec3 tr = texture(uTrail, uv).rgb;
+  float near = a.y * a.y, wide = a.z * a.z, on = smoothstep(unit, -unit, max(abs(p.x) - 525., abs(p.y) - 340.));
+  vec2 bd = uBall.xy - p; float bl = length(bd);
+  // line colour: boundary, markings, or a team's colour round its goal
+  float edge = smoothstep(14., 5., min(abs(abs(p.x) - 525.), abs(abs(p.y) - 340.)));
+  float gw = exp(-length(max(abs(vec2(abs(p.x) - 550., p.y)) - vec2(25., 60.), 0.)) / 14.);
+  vec3 L = mix(uGlow, uEdge, edge); L = mix(L, team(step(0., p.x)), smoothstep(.15, .6, gw) * smoothstep(519., 529., abs(p.x)));
+  float w = uWave.z * exp(-pow((length(p - vec2(uWave.x, 0)) - uWave.y) / 90., 2.));   // a goal: one slow wave in the scorers' colour
+  L = mix(L, team(uWave.w), clamp(w * 1.3, 0., 1.));
+
+  vec3 c = uField == 0 ? turntable(p, bd, bl, near + wide) : uField == 1 ? glass(p, bd, bl, near + wide) : mown(p, bd, bl, near + wide);
+  c *= on; c += (1. - on) * vec3(.008, .010, .011) * exp(-length(max(abs(p) - vec2(530, 345), 0.)) / 60.);
+  c += L * (near * .62 + wide * (uField == 1 ? 1.1 : .75));                              // radiance
+  c += COOL * on * .020 * exp(-bl * bl / 5200.);
+  c += ((ORANGE * tr.g + BLUE * 1.3 * tr.b) * .045 + COOL * tr.r * tr.r * .085) * on;      // trails, kept faint
+  c = mix(c, mix(L, vec3(1), .16) * 1.02, a.x);
+
+  for (int i = 0; i < 6; i++) {                                                          // players
+    vec4 m = uMen[i]; vec2 h = p - m.xy; float r = length(h); if (r > 70.) continue;
+    vec3 t = team(m.z); const float R = 15.; float s = smoothstep(R + unit * .7, R - unit * .7, r), out_ = max(r - R, 0.);
+    c *= 1. - .6 * exp(-max(length(h - vec2(1.5, -2.5)) - R, 0.) / 4.);
+    c += t * (.17 * exp(-out_ / 7.) + .035 * exp(-out_ / 24.)) * (1. - s);
+    float ang = atan(h.y, h.x), brushed = pow(.5 + .5 * cos(2. * ang - 1.5), 5.);
+    vec3 k = vec3(.016, .019, .021) + vec3(.050, .058, .062) * brushed * smoothstep(8.6, 7.4, r) * smoothstep(1., 4., r);     // machined hub
+    k *= 1. - .6 * smoothstep(1.2, .2, abs(r - 8.6)); k += t * .16 * exp(-abs(r - 11.4) / 2.2);
+    k += vec3(.10, .11, .12) * smoothstep(1.3, .1, abs(r - 14.4)) * (.4 + .6 * max(dot(h / max(r, 1.), vec2(-.55, .83)), 0.));   // rim catches the light
+    k = mix(k, mix(t, vec3(1), .14) * 1.55, smoothstep(unit * .8, -unit * .8, abs(r - 11.4) - 1.9));
+    float along = dot(h, uFace[i]), across = abs(dot(h, vec2(-uFace[i].y, uFace[i].x)));                                       // direction mark
+    k = mix(k, mix(t, vec3(1), .35) * 1.5, smoothstep(unit * .8, -unit * .8, across - 1.25) * step(2.5, along) * step(along, 10.5));
+    if (m.w > .5) k = mix(k, vec3(1.4), smoothstep(unit * .8, -unit * .8, r - 3.6));
+    c = mix(c, k, s);
+    if (m.w > .5) c = mix(c, vec3(.95), smoothstep(unit, 0., abs(r - 20.5) - .7));
+  }
+  c *= 1. - .55 * smoothstep(17., 8., length(bd - vec2(-2, 3)));                         // ball
+  c += COOL * (.20 * exp(-max(bl - BR, 0.) / 5.) + .045 * exp(-max(bl - BR, 0.) / 20.));
+  float s = smoothstep(BR + unit * .7, BR - unit * .7, bl);
+  if (s > 0.) { vec2 h = -bd / BR; vec3 n = vec3(h, sqrt(max(1. - dot(h, h), 0.))); c = mix(c, football(n) * (.95 + .75 * max(dot(n, normalize(vec3(-.4, .5, .8))), 0.)), s); }
+  c = pow(1. - exp(-c * 1.55), vec3(.88));
+  o = vec4(c + (hash(gl_FragCoord.xy + fract(uTime)) - .5) / 200., 1);
+}
+</script>
+
+<script>
+{
+const $ = (id) => document.getElementById(id), canvas = $('c');
+const FIELDS = [
+  ['Turntable', 'The ringed floor you liked, between the glossy and the matte version. A soft beam turns across the rings and points at the ball.'],
+  ['Lit glass', 'Slabs of frosted glass, lit from underneath like a real LED sports court. Tiny grip dots pick up light from the lines, the ball and the players.'],
+  ['Night mown', 'A diamond cut, like a groundskeeper would mow it. The grass brightens and darkens around the ball, as real stripes do when the light moves.']
+];
+const CY = [.10, .80, 1], WH = [.66, .82, .88], LIGHTS = [['Cyan', CY, CY], ['White', WH, WH], ['Both', CY, WH]];
+const start = Math.max(0, FIELDS.findIndex((f) => '#' + f[0].toLowerCase().replace(' ', '-') === location.hash));
+const pick = { field: start, light: 0 };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- match: three a side, using the game's own sizes and speeds ----------
+const HX = 525, HY = 340, PR = 15, BR = 10;
+const home = [[-400, 0], [-170, 130], [-120, -110], [400, 0], [170, -130], [120, 110]];
+const men = home.map(([x, y], i) => ({ x, y, vx: 0, vy: 0, fx: i < 3 ? 1 : -1, fy: 0, team: i < 3 ? 0 : 1, you: i === 2, wait: 0, back: 0 }));
+const ball = { x: 0, y: 0, vx: 60, vy: 25 };
+let spin = [1, 0, 0, 0, 1, 0, 0, 0, 1], wave = { x: 0, r: 0, s: 0, team: 0 }, pause = 0, yours = 0, idle = 0, keys = {}, target = null, kickNow = false;
+const mul3 = (a, b) => { const r = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return r; };
+let idleAt = [0, 0];
+function kickOff() { men.forEach((m, i) => { [m.x, m.y] = home[i]; m.vx = m.vy = 0; }); Object.assign(ball, { x: 0, y: 0, vx: (Math.random() - .5) * 160, vy: (Math.random() - .5) * 160 }); }
+function strike(m, tx, ty, power) { const d = Math.hypot(tx - ball.x, ty - ball.y) || 1; ball.vx = (tx - ball.x) / d * power; ball.vy = (ty - ball.y) / d * power; m.wait = .45; }
+// Squeezed against a wall: play the ball into the most open direction, and everyone else gives it room.
+function clear(m) {
+  let best = -1, at = [0, 0];
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, x = ball.x + Math.cos(a) * 170, y = ball.y + Math.sin(a) * 170; if (Math.abs(x) > HX - 30 || Math.abs(y) > HY - 30) continue;
+    let gap = 90; for (const o of men) { const t = Math.max(0, Math.min(170, (o.x - ball.x) * Math.cos(a) + (o.y - ball.y) * Math.sin(a))); gap = Math.min(gap, Math.hypot(ball.x + Math.cos(a) * t - o.x, ball.y + Math.sin(a) * t - o.y)); }
+    gap += Math.random() * 12; if (gap > best) { best = gap; at = [x, y]; }
+  }
+  strike(m, at[0], at[1], 330); men.forEach((o) => { if (Math.hypot(o.x - ball.x, o.y - ball.y) < 80) o.back = .8; });
+}
+function step(dt) {
+  yours -= dt; wave.r += 420 * dt; wave.s = Math.max(0, wave.s - dt * .4);
+  if (pause > 0 && (pause -= dt) <= 0) kickOff();
+  const chase = [0, 1].map((t) => men.filter((m) => m.team === t && !(m.you && yours > 0)).sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y))[0]);
+  idle = Math.hypot(ball.x - idleAt[0], ball.y - idleAt[1]) > 45 ? (idleAt = [ball.x, ball.y], 0) : idle + dt;
+  for (const [i, m] of men.entries()) {
+    const dir = m.team ? -1 : 1, d = Math.hypot(ball.x - m.x, ball.y - m.y); let ax = 0, ay = 0, max = 175; m.wait -= dt; m.back -= dt;
+    if (m.you && yours > 0) {
+      max = 200;
+      ax = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); ay = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+      if (target) { ax = target[0] - m.x; ay = target[1] - m.y; if (Math.hypot(ax, ay) < 6) ax = ay = 0; }
+      if (kickNow && d < PR + BR + 9) strike(m, ball.x + (ball.x - m.x), ball.y + (ball.y - m.y), 400);
+    } else if (pause <= 0) {
+      let tx, ty;
+      if (m === chase[m.team]) {
+        const gx = dir * HX, gl = Math.hypot(gx - ball.x, ball.y) || 1, lead = .22;
+        tx = ball.x + ball.vx * lead - (gx - ball.x) / gl * 20; ty = ball.y + ball.vy * lead + ball.y / gl * 20;
+        if ((m.x - ball.x) * dir > 4) ty += (m.y > ball.y ? 1 : -1) * 32;                 // go round, not through
+        if (m.back > 0) { tx = m.x - dir * 90; ty = m.y * .7; }
+        else if (idle > .9 && d < PR + BR + 12) { clear(m); idle = 0; }
+        else if (d < PR + BR + 6 && m.wait <= 0 && (ball.x - m.x) * dir > 0) {
+          const mate = men.filter((o) => o.team === m.team && o !== m && (o.x - m.x) * dir > 60)[0];
+          if (gl < 330) strike(m, gx, (Math.random() - .5) * 130, 370); else if (mate && Math.random() < .6) strike(m, mate.x + dir * 40, mate.y, 290); else strike(m, gx, ball.y * .5 + (Math.random() - .5) * 260, 230);
+        }
+      } else if (i % 3 === 0) { tx = -dir * (HX - 45); ty = Math.max(-62, Math.min(62, ball.y * .45)); }
+      else { tx = Math.max(-430, Math.min(430, ball.x * .55 + dir * (i % 3 === 1 ? 130 : -60))); ty = (i % 3 === 1 ? 1 : -1) * dir * 165 + ball.y * .3; }
+      ax = tx - m.x; ay = ty - m.y; const far = Math.hypot(ax, ay); if (far < 8) ax = ay = 0; max = Math.min(max, far * 3 + 20);
+    }
+    const l = Math.hypot(ax, ay); if (l) { ax /= l; ay /= l; }
+    const e = 1 - Math.exp(-dt * 7); m.vx += (ax * max - m.vx) * e; m.vy += (ay * max - m.vy) * e;
+    m.x += m.vx * dt; m.y += m.vy * dt; m.x = Math.max(-HX + PR, Math.min(HX - PR, m.x)); m.y = Math.max(-HY + PR, Math.min(HY - PR, m.y));
+    if (l) { m.fx += (ax - m.fx) * e; m.fy += (ay - m.fy) * e; }
+  }
+  kickNow = false;
+  for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const a = men[i], b = men[j], x = b.x - a.x, y = b.y - a.y, l = Math.hypot(x, y) || 1, o = (2 * PR + 2 - l) / 2; if (o > 0) { a.x -= x / l * o; a.y -= y / l * o; b.x += x / l * o; b.y += y / l * o; } }
+  const v = Math.hypot(ball.vx, ball.vy), nv = Math.max(0, v - 60 * dt); if (v) { ball.vx *= nv / v; ball.vy *= nv / v; }
+  for (const m of men) {
+    const x = ball.x - m.x, y = ball.y - m.y, l = Math.hypot(x, y) || 1;
+    if (l < PR + BR) { const nx = x / l, ny = y / l, rel = (m.vx - ball.vx) * nx + (m.vy - ball.vy) * ny; ball.x = m.x + nx * (PR + BR); ball.y = m.y + ny * (PR + BR); if (rel > 0) { ball.vx += nx * rel * 1.2; ball.vy += ny * rel * 1.2; } }
+  }
+  const mx = ball.vx * dt, my = ball.vy * dt; ball.x += mx; ball.y += my;
+  const inGoal = Math.abs(ball.x) > HX || Math.abs(ball.y) < 60 - BR, wall = inGoal ? HX + 50 - BR : HX - BR;
+  if (Math.abs(ball.x) > HX) { if (Math.abs(ball.y) > 49) { ball.y = Math.sign(ball.y) * 49; ball.vy *= -.4; } }
+  else if (Math.abs(ball.y) > HY - BR) { ball.y = Math.sign(ball.y) * (HY - BR); ball.vy *= -.6; }
+  if (Math.abs(ball.x) > wall && (inGoal || Math.abs(ball.x) < HX)) { ball.x = Math.sign(ball.x) * wall; ball.vx *= inGoal ? -.2 : -.6; }
+  if (Math.abs(ball.x) > HX + BR && pause <= 0) { pause = 2.4; wave = { x: Math.sign(ball.x) * HX, r: 0, s: 1, team: ball.x > 0 ? 0 : 1 }; }
+  const a = Math.hypot(mx, my) / BR;
+  if (a > 1e-5) {   // roll: spin holds world-to-ball, so undo this step's turn on the right
+    const l = Math.hypot(mx, my), ux = -my / l, uy = mx / l, c = Math.cos(a), s = -Math.sin(a), k = 1 - c;
+    spin = mul3(spin, [c + ux * ux * k, ux * uy * k, uy * s, ux * uy * k, c + uy * uy * k, -ux * s, -uy * s, ux * s, c]);
+  }
+  leave(dt);
+}
+
+// ---------- where the ball and players have been ----------
+const TW = 320, TH = 213, trailF = new Float32Array(TW * TH * 3), trailB = new Uint8Array(TW * TH * 4);
+function dab(x, y, r, ch, v) {
+  const cx = (x / 1280 + .5) * TW, cy = (y / 853.333 + .5) * TH, R = r / 4;
+  for (let j = Math.max(0, Math.floor(cy - R)); j <= Math.min(TH - 1, cy + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(TW - 1, cx + R); i++) {
+    const q = 1 - Math.hypot(i + .5 - cx, j + .5 - cy) / R, k = (j * TW + i) * 3 + ch; if (q > 0) trailF[k] = Math.max(trailF[k], v * Math.min(1, q * 1.6));
+  }
+}
+let lastBall = [0, 0];
+function leave(dt) {
+  const f0 = Math.exp(-dt * 2.6), f1 = Math.exp(-dt * 2.2);
+  for (let i = 0; i < trailF.length; i += 3) { trailF[i] *= f0; trailF[i + 1] *= f1; trailF[i + 2] *= f1; }
+  const v = Math.min(1, Math.hypot(ball.vx, ball.vy) / 200), jump = Math.hypot(ball.x - lastBall[0], ball.y - lastBall[1]);
+  if (jump < 60) for (let k = 0; k <= 3; k++) dab(lastBall[0] + (ball.x - lastBall[0]) * k / 3, lastBall[1] + (ball.y - lastBall[1]) * k / 3, 9, 0, v);
+  lastBall = [ball.x, ball.y];
+  for (const m of men) dab(m.x, m.y, 20, 1 + m.team, Math.min(1, Math.hypot(m.vx, m.vy) / 200) * .8);
+}
+
+// ---------- drawing ----------
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+let ok = !!gl, P = {}, lines, trailTex, light = LIGHTS[0][1].slice(), edge = LIGHTS[0][2].slice(), aim = 0, wedge = 0, quality = 1;
+const VS = '#version 300 es\nout vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
+function program(fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs.trim()]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); }
+  gl.linkProgram(p); const at = {}; return { use: () => gl.useProgram(p), at: (n) => at[n] ?? (at[n] = gl.getUniformLocation(p, n)) };
+}
+function texture(w, h, mips) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h);
+  for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, a, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); return t;
+}
+function bake() {
+  const W = 2560, H = 1706, t = texture(W, H, true), f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.viewport(0, 0, W, H); P.bake.use(); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f);
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); return t;
+}
+function setup() { P = { bake: program($('bake').textContent), frame: program($('frame').textContent) }; lines = bake(); trailTex = texture(TW, TH, false); }
+
+// The view: straight from above, always showing the whole pitch.
+const fit = (w, h) => Math.min(w / 1190, h / 724);
+function size() {
+  const r = canvas.getBoundingClientRect(), s = Math.min(devicePixelRatio || 1, 2) * quality, w = Math.max(2, Math.round(r.width * s)), h = Math.max(2, Math.round(r.height * s));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+}
+let time = 0;
+function draw() {
+  if (!ok || gl.isContextLost()) return; size();
+  const f = P.frame, w = canvas.width, h = canvas.height; f.use(); gl.viewport(0, 0, w, h);
+  for (let i = 0, n = TW * TH; i < n; i++) for (let k = 0; k < 3; k++) trailB[i * 4 + k] = trailF[i * 3 + k] * 255;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lines); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, trailTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, TH, gl.RGBA, gl.UNSIGNED_BYTE, trailB); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(f.at('uA'), 0); gl.uniform1i(f.at('uTrail'), 1); gl.uniform1i(f.at('uField'), pick.field); gl.uniform2f(f.at('uMid'), w / 2, h / 2);
+  for (const [n, v] of [['uZoom', fit(w, h)], ['uTime', time], ['uWedge', wedge], ['uAim', aim]]) gl.uniform1f(f.at(n), v);
+  gl.uniform3fv(f.at('uGlow'), light); gl.uniform3fv(f.at('uEdge'), edge);
+  gl.uniform4fv(f.at('uMen'), men.flatMap((m) => [m.x, m.y, m.team, m.you ? 1 : 0]));
+  gl.uniform2fv(f.at('uFace'), men.flatMap((m) => { const l = Math.hypot(m.fx, m.fy) || 1; return [m.fx / l, m.fy / l]; }));
+  gl.uniform3f(f.at('uBall'), ball.x, ball.y, 0); gl.uniformMatrix3fv(f.at('uSpin'), true, spin); gl.uniform4f(f.at('uWave'), wave.x, wave.r, wave.s, wave.team);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function ease(dt) {
+  const k = 1 - Math.exp(-dt * 5);
+  light = light.map((v, i) => v + (LIGHTS[pick.light][1][i] - v) * k); edge = edge.map((v, i) => v + (LIGHTS[pick.light][2][i] - v) * k);
+  const r = Math.hypot(ball.x, ball.y); if (r > 12) { let d = Math.atan2(ball.y, ball.x) - aim; d = Math.atan2(Math.sin(d), Math.cos(d)); aim += d * (1 - Math.exp(-dt * 6 * Math.min(1, r / 120))); }
+  wedge += (Math.min(1, r / 110) - wedge) * k;
+}
+let last = 0, slow = 0, raf = 0;
+function frame(now) {
+  raf = requestAnimationFrame(frame); const gap = (now - last) / 1000, dt = Math.min(gap, .05); last = now; time += dt;
+  if (gap < .3) { slow = slow * .95 + gap * .05; if (slow > .026 && quality > .55 && time > 2) { quality -= .12; slow = .016; } }  // keep it smooth on weaker graphics
+  if (!still.matches || yours > 0) for (let i = 0; i < 2; i++) step(dt / 2);
+  ease(still.matches ? 9 : dt); draw();
+}
+
+// ---------- controls ----------
+function group(id, names, key) {
+  names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.id = key + i; b.textContent = n; b.onclick = () => { pick[key] = i; if (key === 'field') history.replaceState(null, '', '#' + n.toLowerCase().replace(' ', '-')); show(); }; $(id).append(b); });
+}
+function show() {
+  for (const k in pick) document.querySelectorAll(`button[id^=${k}]`).forEach((b, i) => b.setAttribute('aria-pressed', i === pick[k]));
+  $('about').textContent = FIELDS[pick.field][1];
+}
+group('fields', FIELDS.map((f) => f[0]), 'field'); group('light', LIGHTS.map((l) => l[0]), 'light'); show();
+addEventListener('hashchange', () => { const i = FIELDS.findIndex((f) => '#' + f[0].toLowerCase().replace(' ', '-') === location.hash); if (i >= 0) { pick.field = i; show(); } });
+const WASD = { w: 'ArrowUp', a: 'ArrowLeft', s: 'ArrowDown', d: 'ArrowRight' };
+addEventListener('keydown', (e) => {
+  const k = WASD[e.key.toLowerCase()] || e.key;
+  if (k.startsWith('Arrow')) { keys[k] = 1; yours = 6; e.preventDefault(); }
+  else if (k === ' ' && document.activeElement.tagName !== 'BUTTON' || k === ' ' && yours > 0) { kickNow = true; yours = 6; e.preventDefault(); }
+  else if (FIELDS[k - 1]) $('field' + (k - 1)).click();
+});
+addEventListener('keyup', (e) => { delete keys[WASD[e.key.toLowerCase()] || e.key]; if (e.key === ' ' && yours > 0) e.preventDefault(); });
+addEventListener('blur', () => { keys = {}; target = null; });
+function onPitch(e) { const r = canvas.getBoundingClientRect(), z = fit(r.width, r.height); return [(e.clientX - r.left - r.width / 2) / z, -(e.clientY - r.top - r.height / 2) / z]; }
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); target = onPitch(e); yours = 6; });
+canvas.addEventListener('pointermove', (e) => { if (target) { target = onPitch(e); yours = 6; } });
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { if (target) { target = null; kickNow = n === 'pointerup'; yours = 4; } });
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', setup);
+
+if (ok) try { setup(); } catch (e) { console.error(e); ok = false; }
+if (ok) { for (let i = 0; i < 260; i++) step(1 / 60); aim = Math.atan2(ball.y, ball.x); raf = requestAnimationFrame(frame); } else { canvas.hidden = true; $('none').hidden = false; }
+window.preview = { pick, stop: () => cancelAnimationFrame(raf), run: (s) => { for (let i = 0; i < s * 60; i++) { step(1 / 60); ease(1 / 60); time += 1 / 60; } }, draw, ball, men, show };
+}
+</script>
+</body>
+</html>
