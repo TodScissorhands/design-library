@@ -1,0 +1,77 @@
+.status-bar {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--clio-footer-height);
+  padding: 0 calc(12px * var(--clio-chrome-scale));
+  background: #000;
+  color: var(--muted);
+  font-size: var(--clio-chrome-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.status-document {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status-page {
+  flex: 0 0 auto;
+}
+
+/* The left side, left empty: the shell's tab footer (TabChrome) lies over it. It pushes the page number right. */
+.status-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The commands entry is a bare ":"; the word shows on hover or until the palette was first opened. */
+.status-commands-word {
+  display: none;
+}
+
+.status-bar:hover .status-commands-word,
+.status-bar[data-commands-hint="true"] .status-commands-word {
+  display: inline;
+}
+
+.status-commands {
+  flex: 0 0 auto;
+  height: var(--clio-footer-height);
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: var(--clio-footer-height);
+  cursor: pointer;
+}
+
+.status-commands:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.status-commands:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
+
+@media (max-width: 960px) {
+  .status-bar {
+    gap: 9px;
+    padding: 0 8px;
+  }
+}

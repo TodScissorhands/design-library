@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clio starter</title>
+<link rel="stylesheet" href="clio.css">
+</head>
+<body>
+<!-- One dark line at the bottom, a small sheet that grows out of it, and nothing else. Change COMMANDS to begin. -->
+<main id="app" class="clio-app" data-night-mode="true">
+  <div id="art" class="idle-screen-host"></div>
+  <footer class="status-bar">
+    <span class="status-title">Your app</span>
+    <button type="button" class="status-commands" id="open" aria-label="Open commands (:)"><span class="status-commands-word">Commands </span>:</button>
+  </footer>
+  <div class="command-palette" id="palette" role="dialog" aria-label="Commands" hidden>
+    <div class="command-sheet" id="sheet"><div class="command-list" id="list" role="listbox" aria-label="Commands"></div></div>
+    <div class="command-bar">
+      <span class="command-prefix" aria-hidden="true">:</span>
+      <button type="button" class="command-crumb" id="crumb" tabindex="-1" hidden></button>
+      <input class="command-filter" id="filter" role="combobox" aria-expanded="true" aria-controls="list" aria-label="Filter commands" placeholder="type to filter" autocomplete="off" spellcheck="false">
+      <span class="command-keys" aria-hidden="true">↵ run · esc</span>
+    </div>
+  </div>
+</main>
+<style>[hidden] { display: none !important; }</style>
+<script src="clio-idle.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { mountIdleScreen, METAL_RAMPS, quietTone } = ClioIdle;
+const ROWS = 7; // One height for every list.
+let metal = "steel", style = "contours", listName = "root", focus = 0, shown = [];
+const art = mountIdleScreen($("art"), { style, theme: metal });
+for (const type of ["pointermove", "keydown", "wheel"]) addEventListener(type, () => art.wake(), { passive: true, capture: true });
+
+/* The chosen metal colours the art, the sheet and the footer together. */
+function setMetal(id) {
+  metal = id;
+  art.setTheme(id);
+  const { stops } = METAL_RAMPS[id];
+  stops.forEach((colour, i) => $("app").style.setProperty(`--tab-s${i + 1}`, colour));
+  $("app").style.setProperty("--tab-quiet", quietTone(stops));
+}
+const STYLES = { contours: "Living contours", streaks: "Streaks", hair: "Hair", dense: "Dense flow" };
+const LISTS = {
+  root: () => [
+    { label: "Art", go: "art" },
+    { label: "Colours", key: METAL_RAMPS[metal].label, go: "colours" },
+    { label: "Light/dark", key: "i", run: toggleDark },
+  ],
+  art: () => Object.entries(STYLES).map(([id, label]) => ({ label, current: id === style, run: () => art.setStyle(style = id) })),
+  colours: () => Object.entries(METAL_RAMPS).map(([id, { label }]) => ({ label, current: id === metal, run: () => setMetal(id) })),
+};
+function toggleDark() { const app = $("app"); app.dataset.nightMode = String(app.dataset.nightMode !== "true"); }
+
+function draw() {
+  const typed = $("filter").value.trim().toLowerCase();
+  shown = LISTS[listName]().filter((row) => row.label.toLowerCase().includes(typed));
+  focus = Math.max(0, Math.min(focus, shown.length - 1));
+  const columns = shown.length > ROWS ? 2 : 1, rows = Math.min(ROWS, Math.max(1, shown.length));
+  $("sheet").dataset.cols = columns;
+  $("sheet").style.setProperty("--palette-cols", columns);
+  $("sheet").style.setProperty("--palette-rows", rows);
+  $("list").replaceChildren(...shown.map((row, i) => {
+    const element = document.createElement("div");
+    element.className = "command-row";
+    element.id = `row-${i}`;
+    element.setAttribute("role", "option");
+    element.setAttribute("aria-selected", String(i === focus));
+    element.dataset.focused = String(i === focus);
+    // While filtering, the best match sits next to the input and the rest stack upwards.
+    const place = i % rows;
+    element.style.gridRow = typed ? rows - place : place + 1;
+    element.style.gridColumn = Math.floor(i / rows) + 1;
+    const add = (name, text) => { const part = document.createElement("span"); part.className = name; part.textContent = text; element.append(part); };
+    add("command-label", row.label);
+    if (row.current) add("command-current", "*");
+    if (row.key) add("command-shortcut", row.key);
+    element.onpointermove = () => { if (focus !== i) { focus = i; draw(); } };
+    element.onclick = () => run(row);
+    return element;
+  }));
+  if (!shown.length) $("list").innerHTML = '<p class="command-empty" role="status">No match</p>';
+  $("filter").setAttribute("aria-activedescendant", shown.length ? `row-${focus}` : "");
+  $("crumb").hidden = listName === "root";
+  $("crumb").textContent = `${listName} ›`;
+}
+function open(name = "root") { listName = name; focus = 0; $("filter").value = ""; $("palette").hidden = false; draw(); $("filter").focus(); }
+function close() { $("palette").hidden = true; $("open").focus({ preventScroll: true }); $("open").blur(); }
+function back() { listName === "root" ? close() : open(); }
+function run(row) { if (!row) return; if (row.go) return open(row.go); row.run(); listName === "root" ? close() : draw(); }
+
+$("open").onclick = () => open();
+$("crumb").onclick = back;
+$("filter").oninput = () => { focus = 0; draw(); };
+$("palette").onpointerdown = (event) => { if (event.target === $("palette")) close(); };
+addEventListener("keydown", (event) => {
+  if ($("palette").hidden) {
+    if (event.key === ":") { event.preventDefault(); open(); }
+    if (event.key === "i") toggleDark();
+    return;
+  }
+  const up = $("filter").value.trim() ? 1 : -1;
+  const steps = { ArrowUp: up, ArrowDown: -up, ArrowRight: ROWS, ArrowLeft: -ROWS };
+  if (event.key in steps) { const next = focus + steps[event.key]; if (shown[next]) focus = next; draw(); }
+  else if (event.key === "Enter") run(shown[focus]);
+  else if (event.key === "Escape" || (event.key === "Backspace" && !$("filter").value)) back();
+  else if (event.key !== "Tab") return;
+  event.preventDefault();
+});
+setMetal(metal);
+</script>
+</body>
+</html>

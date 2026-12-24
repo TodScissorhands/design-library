@@ -1,0 +1,95 @@
+.clio-app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+.clio-app[data-night-mode="false"] {
+  color-scheme: light;
+  color: #303640;
+  --app-bg: #F7F7F7;
+  --surface: #FAFBFC;
+  --border: #d9d9d9;
+  --text: #303640;
+  --muted: #6f7782;
+  --accent: #496A96;
+  --pdf-canvas-bg: #E8E9EC;
+  --danger-bg: #fce8e6;
+  --danger-text: #8a1c13;
+}
+
+.clio-app[data-night-mode="true"] {
+  color-scheme: dark;
+  color: #f5f5f5;
+  --app-bg: #000000;
+  --surface: #000000;
+  --border: #353535;
+  --text: #f5f5f5;
+  --muted: #999;
+  --pdf-canvas-bg: #292B30;
+  --accent: #86a9d2;
+  --danger-bg: #432e30;
+  --danger-text: #ffc1bd;
+}
+
+/*
+ * Workspace tabs: one layer per live PDF tab. Hidden tabs keep their layout
+ * (no resize, so switching back does not relayout) but paint nothing and
+ * take no input.
+ */
+.workspace-slot {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * The shell over an EPUB tab's reader (main_view.rs): transparent behind its
+ * chrome, so the reader under it shows. No slot, cover or idle layer paints.
+ */
+.clio-app[data-screen="epub"] {
+  background: transparent;
+}
+
+.workspace-slot[data-shown="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/*
+ * A waking tab's last view (TabPictureCover): over its pages, under the status
+ * bar (2); it replaces the opening spinner and goes at once at the first paint.
+ */
+.tab-picture {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * A waking EPUB tab's picture (useEpubTabs), the shell's page until its
+ * reader swaps in: over any page the shell held and its status bar (2), under
+ * the spinner (4), errors (5) and palette (10). Its footer's title is the
+ * shell's (.tab-footer), which comes later in the page at the same level.
+ */
+.epub-wake-picture {
+  z-index: 2;
+}
+
+.workspace-slot[data-picture="true"] .loading-indicator {
+  display: none;
+}
+
+/*
+ * Motion v1 idle screen (shown while no book is open): above the empty
+ * reading area, below the status bar (2), spinner (4), errors (5) and
+ * palette (10). It never takes pointer input or focus.
+ */
+.idle-screen-host {
+  position: absolute;
+  inset: 0 0 var(--clio-footer-height);
+  z-index: 1;
+  pointer-events: none;
+}

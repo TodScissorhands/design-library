@@ -1,0 +1,184 @@
+/*
+ * Tab interface (TabChrome.tsx): the footer title and list, and the Ctrl+Tab
+ * previews. Colours are the active metal ramp, --tab-s1 (lightest) to
+ * --tab-s4, set on the app root.
+ */
+
+/*
+ * One shell element over the shown reader's footer title box: its left and
+ * width, the status bar's top and height (useTitleBox),
+ * above every slot's status bar (2, later in the page). The pointer passes
+ * through to the footer, whose hover opens the list. It never remounts on a
+ * switch and never fades itself: only its two layers crossfade, and only when
+ * the mode changes between the title and the list.
+ */
+.tab-footer {
+  position: fixed;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  /* The chrome font (index.css), for the title and the list alike. */
+  font-family: var(--clio-chrome-font);
+  font-size: var(--clio-chrome-size);
+  white-space: nowrap;
+}
+
+.tab-footer[hidden] {
+  display: none;
+}
+
+.tab-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  /* Two character widths between list items (LIST_GAP_TEXT in tabList.ts). */
+  gap: 2ch;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tab-footer[data-mode="list"] .tab-title-layer,
+.tab-footer[data-mode="switcher"] .tab-title-layer,
+.tab-footer[data-mode="rest"] .tab-list,
+.tab-footer[data-mode="whisper"] .tab-list {
+  opacity: 0;
+}
+
+/*
+ * The list is planned to fit (tabList.ts): it never scrolls or fades. No
+ * transition on names, colours or layout: a switch re-plans it at once.
+ */
+.tab-name {
+  flex: none;
+  color: var(--tab-s2, currentColor);
+}
+
+/* Asleep: the quiet tone, stop 3 raised to 3:1 where it is darker (themes.ts, quietTone). */
+.tab-name.is-asleep {
+  color: var(--tab-quiet, currentColor);
+}
+
+.tab-name.is-lit {
+  color: var(--tab-s1, currentColor);
+}
+
+/* The title (short at rest, full in the whisper): a switch changes only its text. */
+.tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+
+/* Position (`n:`), flags (`*` active, `-` previous) and folded ranges are a step darker. */
+.tab-index,
+.tab-flag,
+.tab-range {
+  color: var(--tab-s3, currentColor);
+}
+
+.tab-range {
+  flex: none;
+}
+
+/* Ctrl+Tab previews: floating pages, 12 px above the footer, from its left padding. */
+.tab-tiles {
+  position: fixed;
+  z-index: 3;
+  right: calc(12px * var(--clio-chrome-scale));
+  bottom: calc(36px * var(--clio-chrome-scale));
+  left: calc(12px * var(--clio-chrome-scale));
+  pointer-events: none;
+  opacity: 0;
+}
+
+.tab-tiles[data-visible="true"] {
+  opacity: 1;
+}
+
+.tab-tiles-row {
+  display: flex;
+  gap: calc(18px * var(--clio-chrome-scale));
+  /* Room for the selected outlines (6 px out in all); the margin keeps the row where 4 px of padding put it. */
+  padding: 6px;
+  margin: -2px;
+  overflow: hidden;
+}
+
+.tab-tiles[data-overflow="true"] .tab-tiles-row {
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+.tab-tile {
+  flex: none;
+  /*
+   * THUMB_WIDTH × THUMB_HEIGHT (tabPicture.ts), 247 × 154 at 11 px chrome,
+   * 16:10, the palette preview's picture at its own size. In a window too
+   * narrow for three of them (the row is the window less 12 px each side and
+   * 4 px outline room each side, with two 18 px gaps), they shrink to fit
+   * three, down to 192 × 120. Width and height both come from the formula:
+   * aspect-ratio alone keeps min-height: auto.
+   */
+  --tile-width: clamp(calc(192px * var(--clio-chrome-scale)),
+    calc((100vw - 60px * var(--clio-chrome-scale) - 8px) / 3),
+    calc(247px * var(--clio-chrome-scale)));
+  width: var(--tile-width);
+  height: calc(var(--tile-width) * 10 / 16);
+  position: relative;
+  outline: 1px solid transparent;
+  outline-offset: 3px;
+}
+
+.tab-tile img,
+.tab-tile-blank {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The picture and the tile are both 16:10: nothing is cropped. */
+  object-fit: fill;
+  /* A ramp tone, never a white rectangle on dark themes. */
+  background: var(--tab-s4, #222);
+  filter: brightness(.8);
+}
+
+.tab-tile.is-asleep img,
+.tab-tile.is-asleep .tab-tile-blank {
+  filter: brightness(.55);
+}
+
+.tab-tile.is-selected {
+  outline-color: color-mix(in srgb, var(--tab-s1, #fff) 70%, transparent);
+}
+
+/* A dark ring right outside the light one: on a light or sepia page the light one alone is lost. */
+.tab-tile.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid color-mix(in srgb, var(--tab-s4, #18202A) 30%, #000);
+}
+
+.tab-tile.is-selected img,
+.tab-tile.is-selected .tab-tile-blank {
+  filter: none;
+}
+
+/*
+ * EpubTabStandIn: the shell over an EPUB tab's reader while its tab chrome
+ * shows. Transparent, so the reader under it stays on screen; only its footer
+ * (a .status-bar, exactly over the reader's) is opaque. No animation.
+ */
+.epub-stand-in {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.epub-stand-in__area {
+  position: absolute;
+  inset: 0 0 var(--clio-footer-height) 0;
+}
+
+/* Where the book is, as a PDF tab's page number: its percent, then the chapter, cut short. */
+.epub-stand-in__chapter { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.epub-stand-in__progress { flex: 0 0 auto; white-space: pre; }
