@@ -36,7 +36,7 @@ import { createLayerFade } from "./crossfade";
 import { createScheduler, type Scheduler, type SchedulerOptions, type SchedulerState } from "../core/scheduler";
 import { themeFor, type AmbientTheme } from "../core/themes";
 import type { Size } from "./frame";
-import { createContoursLayer, createDenseLayer, createParticleLayer, type Layer, type LayerContext, type LayerStats } from "./layers";
+import { createContoursLayer, createDenseLayer, createHairLayer, createStreaksLayer, type Layer, type LayerContext, type LayerStats } from "./layers";
 import { isIdleStyle, isIdleTheme, parseIdleOptions, type IdleSettings, type IdleStyle, type IdleTheme } from "./options";
 
 export { IDLE_DEFAULTS, IDLE_LIBRARY, IDLE_STYLES, IDLE_THEMES, parseIdleOptions, type IdleSettings, type IdleStyle, type IdleTheme } from "./options";
@@ -174,7 +174,8 @@ export function mountIdleScreen(host: HTMLElement, options?: unknown): IdleScree
     const style = effectiveStyle();
     let layer: Layer | null = null;
     if (style === "contours") layer = createContoursLayer(ctx);
-    else if (style === "streaks" || style === "hair") layer = createParticleLayer(ctx, style);
+    else if (style === "streaks") layer = createStreaksLayer(ctx);
+    else if (style === "hair") layer = createHairLayer(ctx);
     if (!layer && style !== "dense") {
       webglFailed = true;
       fallback = "webgl unavailable: dense-flow still";

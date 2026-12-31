@@ -8,12 +8,12 @@ Copy these files with the same paths. Nothing else is imported (a test in `tests
 
 ```
 src/ambient/idle/       index.ts layers.ts options.ts frame.ts field.ts streaks.ts crossfade.ts
-                        contourField.ts windGl.ts stillCache.ts
+                        contourField.ts windGl.ts hair.ts hairField.ts hairGl.ts stillCache.ts
 src/ambient/core/       scheduler.ts themes.ts palette.ts rng.ts noise.ts
 src/ambient/engines/    denseFlow.ts types.ts
 ```
 
-- Keep the ISC licence header in `windGl.ts` (adapted from Mapbox webgl-wind).
+- Keep the ISC licence headers in `windGl.ts` and `hairGl.ts` (adapted from Mapbox webgl-wind).
 - The idle tests in `tests/ambient-idle.test.ts` (options, settle easing, cache keys, frame pacing, import boundary) copy over as they are.
 - Do not copy `src/ambient/lab/`, `idle-lab.html` or `motion-lab.html`: they are dev-only.
 

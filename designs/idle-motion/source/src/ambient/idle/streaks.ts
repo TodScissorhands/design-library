@@ -62,28 +62,5 @@ export function themeLook(theme: AmbientTheme, p: { particles: number; speed: nu
   };
 }
 
-/**
- * Motion v1 Hair: long, soft strands over a smooth, large-scale field (after the lab's Hair
- * preset, itself after Tyler Hobbs' flow-field work), in the theme's inks.
- */
-export function hairLook(theme: AmbientTheme, particles: number): StreamLook {
-  const { colors, weights } = themeInks(theme, 4);
-  return {
-    background: theme.background,
-    colors,
-    weights,
-    widthCss: [1, 3],
-    antialias: true,
-    alpha: 0.22,
-    dotSpacingCss: 0,
-    dropRate: 0.0012,
-    dropRateBump: 0.002,
-    particles,
-    speed: 20,
-    trail: 9,
-    field: { scaleCss: 950, detail: 0.15, angleRange: 1.1 },
-  };
-}
-
-/** Particles per CSS px² for each look (the lab defaults on a 1440×900 stage). */
-export const PARTICLE_DENSITY = { streaks: STREAK_DEFAULTS.particles / (1440 * 900), hair: 7000 / (1440 * 900) };
+/** Particles per CSS px² (the lab default on a 1440×900 stage). */
+export const STREAK_DENSITY = STREAK_DEFAULTS.particles / (1440 * 900);

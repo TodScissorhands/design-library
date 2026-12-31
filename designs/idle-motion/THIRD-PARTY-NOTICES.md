@@ -4,10 +4,10 @@ The rest of this folder is AGPL-3.0-only ([LICENSE](LICENSE)). These parts adapt
 
 | Work | Licence | Used in |
 |---|---|---|
-| [webgl-wind](https://github.com/mapbox/webgl-wind) | ISC | `source/src/ambient/idle/windGl.ts` (Streaks, Hair) and the starter |
+| [webgl-wind](https://github.com/mapbox/webgl-wind) | ISC | `source/src/ambient/idle/windGl.ts` (Streaks), `hairGl.ts` (Hair) and the starter |
 | [earth](https://github.com/cambecc/earth) | MIT | `source/src/ambient/lab/stream/earthParticles.ts` (lab only) |
 | [webgl-noise](https://github.com/ashima/webgl-noise) | MIT | `contourField.ts`, `lab/stream/contours.ts`, the starter and the archive's `clio-art.js` files |
-| [Hash without Sine](https://www.shadertoy.com/view/4djSRW) | MIT | `windGl.ts`, `contourField.ts`, `lab/stream/contours.ts`, `metal-art/arts.js`, the starter and the archive |
+| [Hash without Sine](https://www.shadertoy.com/view/4djSRW) | MIT | `windGl.ts`, `hairGl.ts`, `contourField.ts`, `lab/stream/contours.ts`, `metal-art/arts.js`, the starter and the archive |
 | [The Ball Game](../the-ball-game/DESIGN.md) | MIT | `archive/hexagon-wall/wall.js` |
 
 ## webgl-wind
