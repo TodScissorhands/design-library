@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idle motion</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #000; color: #b9c0c7; font: 13px/1.4 ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace; }
+#art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; }
+select { min-height: 32px; font: inherit; color: #e9ecef; background: #111; border: 1px solid #444; }
+#about { margin: 0; }
+</style>
+</head>
+<body>
+<div id="art"></div>
+<form id="bar">
+  <label>Art <select id="style"></select></label>
+  <label>Metal <select id="metal"></select></label>
+  <p id="about" aria-live="polite"></p>
+</form>
+<script src="idle-motion.js"></script>
+<script>
+/* Pick a style and a metal here, or in the address: ?art=streaks&metal=bronze */
+const { ARTS, IDLE_LIBRARY, METAL_RAMPS, mountIdleScreen, mountMetalArt } = IdleMotion;
+const $ = (id) => document.getElementById(id), wanted = new URLSearchParams(location.search);
+const lines = new Map(IDLE_LIBRARY.map((entry) => [entry.id, entry]));
+const group = (label, options) => { const box = document.createElement("optgroup"); box.label = label; box.append(...options); return box; };
+$("style").append(
+  group("Lines", IDLE_LIBRARY.map(({ id, name }) => new Option(name, id))),
+  group("Metal art", Object.entries(ARTS).map(([id, { name }]) => new Option(name, id))),
+);
+$("metal").append(...Object.entries(METAL_RAMPS).map(([id, { label }]) => new Option(label, id)));
+const pick = (list, value, fallback) => { list.value = value; if (list.selectedIndex < 0) list.value = fallback; };
+pick($("style"), wanted.get("art"), "contours");
+pick($("metal"), wanted.get("metal"), "steel");
+
+let art = null, kind = "";
+function show() {
+  const id = $("style").value, metal = $("metal").value, next = lines.has(id) ? "lines" : "metal";
+  if (kind !== next) {
+    art?.unmount();
+    art = next === "lines" ? mountIdleScreen($("art"), { style: id, theme: metal, crossfadeMs: 400 }) : mountMetalArt($("art"), { art: id, metal });
+    kind = next;
+  } else if (next === "lines") { art.setStyle(id); art.setTheme(metal); }
+  else { art.setArt(id); art.setMetal(metal); }
+  $("about").textContent = lines.get(id)?.description ?? ARTS[id].say;
+}
+$("bar").addEventListener("change", show);
+for (const type of ["pointermove", "keydown", "wheel"]) addEventListener(type, () => art.wake(), { passive: true });
+show();
+</script>
+</body>
+</html>

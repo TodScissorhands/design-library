@@ -7,6 +7,10 @@ A collection of complete interface designs, open for anyone to study, copy and a
 | [![Clio's command palette over a page](designs/clio/images/clio-palette.jpg)](designs/clio/DESIGN.md) | [![The Ball Game's main menu](designs/the-ball-game/images/tbg-home.jpg)](designs/the-ball-game/DESIGN.md) |
 | A document reader where the page is the interface | A football game built around one responsive 3D ball |
 
+[![Streaks, one of the idle motion styles](designs/idle-motion/images/streaks-bronze.jpg)](designs/idle-motion/README.md)
+
+[Idle motion](designs/idle-motion/README.md): fifteen styles of slow generative art for an empty screen.
+
 To see everything at once, download the repository and open `index.html` in a browser.
 
 The library is intended for:
@@ -21,6 +25,7 @@ The library is intended for:
 |---|---|---|---|---|
 | [Clio](designs/clio/DESIGN.md) | Document-first desktop interface: a 24 px status line, a keyboard command palette and ten metal colour ramps | Readers, editors, keyboard-driven tools | React, CSS, WebGL | Complete |
 | [The Ball Game](designs/the-ball-game/DESIGN.md) | Interactive 3D football over a hexagonal Game of Life background, with text set directly on the scene | Games, interactive products | TypeScript, CSS, WebGL | Complete |
+| [Idle motion](designs/idle-motion/README.md) | Fifteen styles of generative art in ten metal colours, with the lab they were made in | Idle and empty screens, backgrounds | TypeScript, WebGL | Complete |
 
 ## Where to start
 
@@ -51,6 +56,8 @@ The library is intended for:
 
 `designs/the-ball-game/` also has `COMPONENTS.md` (every building block) and `PAGES.md` (every page). It contains two archives of alternative pitch designs, each with its own README, and a second starter page, `starter/match.html`, for the match screen.
 
+`designs/idle-motion/` is art rather than an interface. It has a `README.md` on how to run and reuse it, and `archive/` and `research/` folders. Its `source/` is a small project of its own.
+
 ## Usage
 
 ### Starting a project
@@ -77,7 +84,7 @@ Compare the result with the reference screenshots at the same window size.
 
 ## Shared principles
 
-Both designs follow these conventions:
+Clio and The Ball Game follow these conventions:
 
 - **Dark base:** black or near-black backgrounds, with colour applied as thin lines and small glows rather than filled areas.
 - **Single focal point:** the document in Clio, the ball in The Ball Game. Other elements have lower contrast.
@@ -99,13 +106,14 @@ Motion differs between them. Clio's interface does not animate, while The Ball G
 
 ## Licensing
 
-The two designs have different licences. Check the row for the files in use.
+The designs have different licences. Check the row for the files in use.
 
 | Files | Licence | In short |
 |---|---|---|
 | `designs/the-ball-game/` | [MIT](designs/the-ball-game/LICENSE) | Use and change freely, including commercially. Keep the licence notice |
 | `designs/clio/` | [AGPL-3.0-only](designs/clio/source/LICENSE) | Use and change freely. A product that is distributed or offered over a network with this code must provide its complete source under the same licence |
-| Third-party code in Clio's idle art | ISC and MIT | Notices are in `designs/clio/source/ambient/idle/` and must be kept |
+| `designs/idle-motion/` | [AGPL-3.0-only](designs/idle-motion/LICENSE) | As for Clio |
+| Third-party code in the idle art | ISC and MIT | Notices are in `designs/clio/source/ambient/idle/` and [idle-motion](designs/idle-motion/THIRD-PARTY-NOTICES.md), and must be kept |
 | Chakra Petch font files | [SIL Open Font License](designs/the-ball-game/starter/fonts/OFL.txt) | Free to use and bundle. Not to be sold on its own |
 
 The "In short" column is a summary, and the licence texts take precedence. The MIT License covers the files in this library, not the rest of [The Ball Game](https://github.com/kapa11/The-Ball-Game).

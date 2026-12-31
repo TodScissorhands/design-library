@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clio idle art</title>
+<meta name="claude:search" content="An interactive preview of idle screen art for the Clio reader, in ten metal colours. A wall of small square metal plates shows wind, a night sea of small lights, a starling murmuration, and the sea from straight above in three versions: long swell, ruffled water with glints, and foam. Full-size scenes show falling sand, rising dust and dark folded rock, and a still picture of a vast sunlit hall. Dark, slow, generative art with a small control strip below.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: dark; --size: 11px; --k: 1; --foot: calc(24px * var(--k)); }
+/* On touch, Clio's own largest chrome size. */
+@media (pointer: coarse) { :root { --size: 16px; --k: 1.4545; } }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; background: #000; color: var(--s1); font-family: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 1px solid var(--s1); outline-offset: -2px; }
+
+/* The Clio window */
+main { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: var(--s4); font-size: var(--size); line-height: 1; white-space: nowrap; }
+#art { position: absolute; inset: 0 0 var(--foot); overflow: hidden; contain: strict; } /* ends at the footer: Chromium drops a strip of a canvas that runs under it */
+canvas { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 400ms linear; pointer-events: none; }
+canvas.on { opacity: .999; } /* not 1: Chromium can drop a strip of an opaque full-window canvas */
+#lost { position: absolute; inset: 40% 16px auto; text-align: center; white-space: normal; line-height: 1.5; }
+footer { position: absolute; z-index: 2; inset: auto 0 0; height: var(--foot); padding: 0 calc(12px * var(--k)); display: flex; align-items: center; justify-content: space-between; background: var(--ground); color: var(--s2); }
+#books { position: absolute; margin: 0; padding: 0; list-style: none; color: var(--s1); }
+#books li { display: flex; justify-content: space-between; gap: 20px; line-height: calc(26px * var(--k)); }
+#books span:first-child { overflow: hidden; text-overflow: ellipsis; }
+#books span:last-child { color: var(--s2); }
+/* Clio's own command palette, small: only there after you press : */
+main[data-words=panel] #books { left: 50%; bottom: calc(var(--foot) + 12px * var(--k)); transform: translateX(-50%); width: min(calc(280px * var(--k)), calc(100% - 24px)); background: var(--ground); border: 1px solid var(--s3); }
+main[data-words=panel] #books li { padding: 0 calc(10px * var(--k)); }
+main[data-words=panel] #books li:first-child { background: color-mix(in srgb, var(--s3) 55%, transparent); }
+main[data-words=margin] #books { inset: 0 auto var(--foot) 0; width: calc(236px * var(--k)); max-width: 62%; padding: 0 calc(12px * var(--k)) calc(10px * var(--k)); display: flex; flex-direction: column; justify-content: flex-end; background: var(--ground); }
+#show { position: absolute; z-index: 4; top: 0; right: 0; min-height: 44px; padding: 0 16px; font-size: 13px; color: var(--s1); background: color-mix(in srgb, var(--ground) 70%, transparent); }
+
+/* The controls: not part of Clio */
+#controls { flex: none; background: #000; border-top: 1px solid var(--s3); font-size: 13px; line-height: 1.4; padding: 4px 10px 8px; color: var(--s2); }
+#controls > div { display: flex; align-items: center; flex-wrap: wrap; }
+#controls > div:first-child { flex-wrap: nowrap; align-items: flex-start; }
+#arts { flex: 1; }
+#controls button { min-height: 44px; padding: 0 11px; white-space: nowrap; }
+#controls button[aria-pressed=true] { color: var(--s1); background: color-mix(in srgb, var(--s3) 45%, transparent); }
+#controls p { margin: 0; padding: 4px 11px 6px; min-height: 28px; color: var(--s1); }
+#controls #hide { margin-left: auto; }
+#arts, #words, #arts div { display: flex; flex-wrap: wrap; align-items: center; }
+#arts div { margin-right: 14px; }
+#arts span { padding: 0 8px 0 11px; color: var(--s2); opacity: .75; }
+#wordrow > span { padding: 0 11px; }
+#metals { display: flex; margin-left: auto; }
+#metals button { width: 38px; padding: 0; display: grid; place-items: center; }
+#metals i { width: 18px; height: 18px; border-radius: 50%; }
+@media (max-width: 1080px) { #metals { flex: 1 0 100%; } #metals button { flex: 1; } }
+@media (max-width: 640px) {
+  #controls { padding-inline: 4px; }
+  #arts, #words { flex: 1 0 100%; }
+  #arts div { flex: 1 0 100%; margin: 0; flex-wrap: nowrap; }
+  #arts span { flex: 0 0 62px; padding: 0 0 0 8px; font-size: 12px; }
+  #arts button { flex: 1 1 auto; }
+  #words { display: grid; }
+  #words { grid-template-columns: repeat(3, auto); }
+  #arts button, #words button { padding: 0 2px; font-size: 12px; min-height: 40px; }
+  #controls p { min-height: 46px; font-size: 12px; display: flex; align-items: center; }
+  #controls p span { flex: 1; }
+  #wordrow > span { display: none; }
+  #controls #hide { position: absolute; z-index: 5; top: 0; right: 0; background: color-mix(in srgb, var(--ground) 70%, transparent); }
+}
+</style>
+</head>
+<body>
+<main id="stage" data-words="none">
+  <div id="art"></div>
+  <p id="lost" hidden>This browser can't draw this one.</p>
+  <ul id="books" hidden aria-label="Recent books">
+    <li><span>Moby-Dick</span><span>42%</span></li>
+    <li><span>Middlemarch</span><span>18%</span></li>
+    <li><span>The Time Machine</span><span>76%</span></li>
+    <li><span>Walden</span><span>9%</span></li>
+    <li><span>Frankenstein</span><span>63%</span></li>
+  </ul>
+  <button id="show" hidden>Controls</button>
+  <footer><span></span><button id="colon" aria-label="Recent books">:</button></footer>
+</main>
+<section id="controls" aria-label="Preview controls">
+  <div><div id="arts"></div><button id="hide">Hide</button></div>
+  <p id="say" aria-live="polite"><span></span></p>
+  <div id="wordrow"><span>Books</span><div id="words"></div><div id="metals"></div></div>
+</section>
+<script type="module">
+import { METAL_RAMPS, metalTheme, rampSamples, rampVariables, parseHex, createRng, deriveSeed } from "./clio-art.js";
+import { ARTS } from "./arts.js";
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const rgb = (hex) => parseHex(hex).map((c) => c / 255);
+const WORDS = {
+  none: ["Nothing", ""],
+  panel: ["Panel", "Nothing on the art until you press : and then your recent books, first one ready to open."],
+  margin: ["Margin", "Titles in a plain margin, art on the rest."],
+};
+const state = { art: "starlings", words: "none", metal: "steel" };
+const FPS = 30;
+
+/* ---- One canvas per style, as large as the window, fixed to its top-left corner ---- */
+const live = new Map(), env = {};
+function contourLook() {
+  const theme = metalTheme(state.metal);
+  return { background: rgb(theme.background), shade: rgb(theme.sheen), ramp: rampSamples(theme, 5).map(rgb), spots: theme.spots.map((s) => ({ rgb: rgb(s.color), weight: s.weight })), glow: false };
+}
+function engine(id) {
+  const had = live.get(id);
+  if (had && innerWidth <= had.width && innerHeight <= had.height) return had;
+  const width = Math.max(innerWidth, had?.width ?? 0), height = Math.max(innerHeight, had?.height ?? 0), ppc = Math.min(3, devicePixelRatio || 1);
+  if (had) drop(id);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * ppc); canvas.height = Math.round(height * ppc);
+  canvas.style.cssText = `width:${width}px;height:${height}px`; canvas.setAttribute("aria-hidden", "true");
+  if (had) canvas.className = "on"; // a grown window: no fade
+  $("art").append(canvas);
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
+  if (!gl) { canvas.remove(); throw new Error("no WebGL"); }
+  let made;
+  try { made = ARTS[id].make(gl, width, height, ppc, createRng(deriveSeed(1, 91)), contourLook); }
+  catch (error) { canvas.remove(); gl.getExtension("WEBGL_lose_context")?.loseContext(); throw error; }
+  const one = { ...made, canvas, gl, width, height, ppc };
+  live.set(id, one);
+  return one;
+}
+function drop(id) { const one = live.get(id); live.delete(id); one.canvas.remove(); one.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+
+let clock = 0, last = 0, leaving = null;
+function paint(id, dt) {
+  const one = engine(id);
+  const look = `${state.metal} ${one.width} ${one.height}`;
+  if (one.still && one.shown === look) return; one.shown = look; // a still is drawn once
+  if (dt) one.step(dt);
+  one.draw(clock, { ...env, width: one.width, height: one.height, ppc: one.ppc });
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 1000 / FPS - 3) return;
+  const dt = Math.min(1 / 20, (now - last) / 1000); last = now;
+  if (reduced.matches) { // Still: draw only when something changed.
+    const key = JSON.stringify([state, env, innerWidth, innerHeight, stage.clientHeight]);
+    if (key === frame.key) return; frame.key = key;
+  } else clock += dt;
+  const move = reduced.matches ? 0 : dt;
+  if (!failed) paint(state.art, move);
+  if (leaving && now < leaving.until) paint(leaving.id, move); else if (leaving) { if (live.has(leaving.id)) drop(leaving.id); leaving = null; }
+}
+
+/* ---- Settings ---- */
+let failed = false;
+const press = (what, id) => document.querySelectorAll(`[data-${what}]`).forEach((b) => b.tagName === "BUTTON" && b.setAttribute("aria-pressed", b.dataset[what] === id));
+function setArt(id) {
+  if (leaving && live.has(leaving.id)) drop(leaving.id);
+  leaving = id !== state.art && live.has(state.art) ? { id: state.art, until: performance.now() + 450 } : null;
+  state.art = id; failed = false;
+  try { paint(id, 0); } catch (error) { console.error(error); failed = true; }
+  $("lost").hidden = !failed;
+  for (const [k, one] of live) { one.canvas.offsetWidth; one.canvas.classList.toggle("on", k === id); }
+  press("art", id); say(ARTS[id].say);
+}
+function setWords(id) {
+  state.words = stage.dataset.words = id;
+  $("books").hidden = id === "none";
+  press("words", id); say(WORDS[id][1] || ARTS[state.art].say);
+}
+function setMetal(id) {
+  state.metal = id;
+  for (const [name, value] of Object.entries(rampVariables(id))) document.documentElement.style.setProperty(name.replace("--tab-", "--"), value);
+  const { background, sheen, ramp, spots } = metalTheme(id);
+  env.metal = { bg: rgb(background), sheen: rgb(sheen), low: rgb(ramp[0]), high: rgb(ramp[1]), glint: rgb(spots[0].color) };
+  for (const one of live.values()) one.setMetal?.();
+  press("metal", id);
+}
+const say = (words) => { $("say").firstElementChild.textContent = words; };
+$("arts").innerHTML = ["Plates", "Ocean", "Sand", "Still"].map((set) => `<div><span>${set}</span>${Object.entries(ARTS).filter(([, a]) => a.set === set).map(([id, { name }]) => `<button data-art="${id}">${name}</button>`).join("")}</div>`).join("");
+$("words").innerHTML = Object.entries(WORDS).map(([id, [name]]) => `<button data-words="${id}">${name}</button>`).join("");
+$("metals").innerHTML = Object.entries(METAL_RAMPS).map(([id, { label, stops }]) => `<button data-metal="${id}" aria-label="${label}" title="${label}"><i style="background:linear-gradient(135deg,${stops[0]},${stops[1]} 40%,${stops[2]})"></i></button>`).join("");
+$("controls").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.art) setArt(b.dataset.art); else if (b.dataset.words) setWords(b.dataset.words); else if (b.dataset.metal) setMetal(b.dataset.metal);
+  else { $("controls").hidden = true; $("show").hidden = false; }
+};
+$("colon").onclick = () => setWords(state.words === "panel" ? "none" : "panel");
+addEventListener("keydown", (e) => { if (e.key === ":") setWords("panel"); else if (e.key === "Escape" && state.words === "panel") setWords("none"); });
+$("show").onclick = () => { $("controls").hidden = false; $("show").hidden = true; };
+
+setMetal(state.metal); setArt(state.art); setWords("none");
+requestAnimationFrame(frame);
+window.preview = { live, state, env, paint, engine }; // for measuring
+</script>
+</body>
+</html>

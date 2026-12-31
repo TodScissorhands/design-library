@@ -131,6 +131,8 @@ Hold `Alt` and the footer becomes a list, like tmux: `5:ulysses*`. The current t
 
 Shown when no book is open. Four styles, any metal.
 
+Clio v0.1 drops Streaks and five of the ten metals: Titanium, Aluminum, Platinum, Gold and Brass. This entry shows the design before that change. The whole project, with every style and metal, is in [Idle motion](../idle-motion/README.md).
+
 | Living contours, steel | Streaks, bronze |
 |---|---|
 | ![](images/clio-idle.jpg) | ![](images/clio-idle-streaks-bronze.jpg) |

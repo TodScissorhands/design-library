@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clio hexagon wall</title>
+<meta name="claude:search" content="An interactive preview of a new idle screen for the Clio reader: a slow Game of Life on hexagon tiles in ten metal colours, beside Clio's living contours. Three views show the art alone, the art brightening beside the selected palette row, and the art dimming behind book titles. Dark, full-screen generative art with a small control strip below.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  color-scheme: dark;
+  --font: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --size: 11px; --k: 1; --foot: calc(24px * var(--k));
+}
+/* On touch, Clio's own largest chrome size, so rows can be tapped. */
+@media (pointer: coarse) { :root { --size: 16px; --k: 1.4545; } }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; background: #000; color: var(--s1); font-family: var(--font); }
+button, input { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; border-radius: 0; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 1px solid var(--s1); outline-offset: -2px; }
+
+/* The Clio window */
+main { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: var(--s4); font-size: var(--size); line-height: 1; white-space: nowrap; }
+canvas { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 400ms linear; pointer-events: none; }
+canvas.on { opacity: 1; }
+#lost { position: absolute; inset: 40% 16px auto; text-align: center; }
+footer { position: absolute; z-index: 2; inset: auto 0 0; height: var(--foot); padding: 0 calc(12px * var(--k)); display: flex; align-items: center; background: var(--ground); color: var(--s2); }
+#colon { height: 100%; margin-left: auto; padding: 0 6px 0 20px; }
+#sheet { position: absolute; z-index: 1; left: 0; bottom: var(--foot); max-width: calc(100% - 12px); background: var(--ground); border: solid color-mix(in srgb, var(--s3) 55%, transparent); border-width: 1px 1px 0 0; color: color-mix(in srgb, var(--s1) 85%, transparent); touch-action: none; }
+#list { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), calc(22px * var(--k))); grid-auto-columns: minmax(0, calc(189px * var(--k))); }
+#list div { display: flex; align-items: center; gap: calc(6px * var(--k)); padding: 0 calc(12px * var(--k)); cursor: pointer; user-select: none; -webkit-user-select: none; }
+#list div[aria-selected=true] { background: color-mix(in srgb, var(--s3) 45%, transparent); }
+#list i { font-style: normal; margin-left: auto; color: var(--quiet); }
+#list div[aria-selected=true] i { color: var(--key); }
+#list b { font-weight: 400; color: var(--s2); margin-left: calc(-3px * var(--k)); }
+#list p { margin: 0; padding: 0 calc(12px * var(--k)); align-self: center; color: var(--quiet); }
+#bar { position: absolute; z-index: 3; inset: auto 0 0; height: var(--foot); padding: 0 calc(12px * var(--k)); display: flex; align-items: center; gap: 4px; background: var(--ground); color: var(--s2); }
+#bar span:first-child, #filter { color: var(--s1); }
+#filter { flex: 1; height: 100%; outline: 0; caret-color: var(--s1); }
+#filter::placeholder { color: var(--quiet); opacity: 1; }
+#books { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0; list-style: none; width: min(calc(330px * var(--k)), calc(100% - 48px)); color: var(--s1); }
+#books li { display: flex; justify-content: space-between; gap: 20px; line-height: calc(26px * var(--k)); }
+#books span:first-child { overflow: hidden; text-overflow: ellipsis; }
+#books span:last-child { color: color-mix(in srgb, var(--s1) 60%, var(--s2)); }
+#show { position: absolute; z-index: 4; top: 0; right: 0; min-height: 44px; padding: 0 16px; font-size: 13px; color: var(--s2); }
+
+/* The controls: not part of Clio */
+#controls { flex: none; background: #000; border-top: 1px solid var(--s3); font-size: 13px; line-height: 1.4; padding: 6px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 28px; align-items: center; color: var(--s2); }
+#controls > div { display: flex; align-items: center; }
+#controls button { min-height: 44px; padding: 0 10px; white-space: nowrap; }
+#controls button[aria-pressed=true] { color: var(--s1); background: color-mix(in srgb, var(--s3) 45%, transparent); }
+#hide { grid-column: 3; grid-row: 1; }
+#metals { grid-column: 2 / 4; }
+#metals button { flex: 0 1 44px; padding: 0; display: grid; place-items: center; }
+#metals i { width: 20px; height: 20px; border-radius: 50%; }
+#name { padding-left: 10px; color: var(--s1); }
+#say { min-height: 44px; gap: 14px; }
+#say p { margin: 0; }
+#controls #toggle { display: flex; align-items: center; gap: 10px; background: none; color: var(--s1); padding: 0; }
+#controls #toggle { flex: none; }
+#toggle i { flex: none; width: 34px; height: 18px; border: 1px solid var(--s2); border-radius: 9px; position: relative; }
+#toggle i::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 10px; border-radius: 50%; background: var(--s2); }
+#toggle[aria-checked=true] i { background: var(--s2); }
+#toggle[aria-checked=true] i::after { left: 19px; background: #000; }
+@media (max-width: 900px) {
+  #controls { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; padding-block: 4px 6px; }
+  #hide { grid-column: 2; grid-row: 2; }
+  #views, #say, #metals { grid-column: 1 / 3; }
+  #views { grid-row: 1; } #styles { grid-row: 2; } #metals { grid-row: 3; } #say { grid-row: 4; min-height: 84px; }
+  #controls #say { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  #views button { flex: 1; padding: 0 4px; }
+  #name { display: none; }
+  #metals button { flex: 1 1 0; }
+}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="hex" aria-hidden="true"></canvas>
+  <canvas id="contours" aria-hidden="true"></canvas>
+  <p id="lost" hidden>This browser can't draw the art (WebGL is off).</p>
+  <ul id="books" hidden aria-label="Recent books">
+    <li><span>Moby-Dick</span><span>42%</span></li>
+    <li><span>Middlemarch</span><span>18%</span></li>
+    <li><span>The Time Machine</span><span>76%</span></li>
+    <li><span>Walden</span><span>9%</span></li>
+    <li><span>Frankenstein</span><span>63%</span></li>
+  </ul>
+  <button id="show" hidden>Controls</button>
+  <div id="palette" hidden>
+    <div id="sheet"><div id="list" role="listbox" aria-label="Commands"></div></div>
+    <div id="bar"><span aria-hidden="true">:</span><button id="crumb" hidden></button><input id="filter" aria-label="Filter commands" aria-controls="list" placeholder="type to filter" autocomplete="off" spellcheck="false"><span id="keys">↵ run · esc</span></div>
+  </div>
+  <footer><button id="colon" aria-label="Open commands">:</button></footer>
+</main>
+<section id="controls" aria-label="Preview controls">
+  <div id="views">
+    <button data-view="art">Art only</button><button data-view="palette">Palette</button><button data-view="books">Book titles</button>
+  </div>
+  <div id="say"><button id="toggle" role="switch" aria-checked="false" aria-describedby="words"><i></i><span id="label"></span></button><p id="words"></p></div>
+  <button id="hide">Hide</button>
+  <div id="styles">
+    <button data-style="hex">Hexagon wall</button><button data-style="contours">Contours</button>
+  </div>
+  <div id="metals"></div>
+</section>
+<script type="module">
+import { createContourField, METAL_RAMPS, metalTheme, rampSamples, rampVariables, parseHex, createRng, deriveSeed } from "./clio-art.js";
+import { createWall } from "./wall.js";
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), root = document.documentElement;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)"), touch = matchMedia("(pointer: coarse)");
+const rgb = (hex) => parseHex(hex).map((c) => c / 255);
+const state = { view: "art", style: "hex", metal: "steel", follow: false, dim: false };
+
+/* ---- The art: one canvas per style, as large as the window, fixed to its top-left corner ---- */
+const FPS = 30;
+const engines = {};
+const makers = {
+  hex: (gl, w, h, ppc) => createWall(gl, w, h, ppc, createRng(deriveSeed(1, 91))),
+  contours(gl, w, h, ppc) {
+    const field = createContourField(gl, createRng(deriveSeed(1, 75)), { density: 50, width: .9, drift: 1 }, ppc, contourColours(), w, h);
+    return { step() {}, draw: (t) => field.draw(t), setColours: () => field.setColours(contourColours()), setRoom: field.setRoom };
+  },
+};
+function contourColours() {
+  const theme = metalTheme(state.metal);
+  return { background: rgb(theme.background), shade: rgb(theme.sheen), ramp: rampSamples(theme, 5).map(rgb), spots: theme.spots.map((s) => ({ rgb: rgb(s.color), weight: s.weight })), glow: false };
+}
+function wallColours() {
+  const { background, sheen, ramp } = metalTheme(state.metal);
+  return { background: rgb(background), sheen: rgb(sheen), low: rgb(ramp[0]), high: rgb(ramp[1]) };
+}
+function engine(style) {
+  const width = innerWidth, height = innerHeight, had = engines[style];
+  if (had && width <= had.width && height <= had.height) return had;
+  let canvas = $(style);
+  if (had) { // A larger window than before: a fresh canvas, since a context cannot be made twice.
+    const fresh = canvas.cloneNode(); canvas.replaceWith(fresh); had.gl.getExtension("WEBGL_lose_context")?.loseContext(); canvas = fresh;
+  }
+  const w = Math.max(width, had?.width ?? 0), h = Math.max(height, had?.height ?? 0), ppc = Math.min(3, devicePixelRatio || 1);
+  canvas.width = Math.round(w * ppc); canvas.height = Math.round(h * ppc);
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
+  if (!gl) throw new Error("no WebGL");
+  const made = { ...makers[style](gl, w, h, ppc), gl, width: w, height: h };
+  made.setColours(wallColours());
+  return engines[style] = made;
+}
+
+/* What the art knows about the page: the selected row and where the words are. Both ease. */
+const room = { x: 0, y: 0, near: 0, dim: 0, words: [0, 0, 0, 0] };
+let rowSeen = false;
+function easeRoom(dt) {
+  const rate = (speed) => (reduced.matches ? 1 : 1 - Math.exp(-dt * speed));
+  const box = stage.getBoundingClientRect(), selected = $("palette").hidden ? null : $("list").querySelector("[aria-selected=true]");
+  const following = state.follow && selected;
+  if (selected) {
+    const r = selected.getBoundingClientRect(), x = $("sheet").getBoundingClientRect().right - box.left, y = (r.top + r.bottom) / 2 - box.top;
+    const k = rowSeen ? rate(7) : 1;
+    room.x = x; room.y += (y - room.y) * k; rowSeen = true;
+  } else rowSeen = false;
+  room.near += ((following ? 1 : 0) - room.near) * rate(5);
+  if (!$("books").hidden) {
+    const r = $("books").getBoundingClientRect();
+    room.words = [r.left - box.left, r.top - box.top + 4, r.right - box.left, r.bottom - box.top - 4];
+  }
+  room.dim += ((state.dim && state.view === "books" ? 1 : 0) - room.dim) * rate(4);
+}
+
+let clock = 0, last = 0, leaving = null;
+function paint(style, dt, still) {
+  const art = engine(style);
+  if (!still) art.step(dt);
+  art.setRoom([room.x, room.y, Math.min(260, innerWidth * .3), room.near], room.words, [room.dim, Math.min(70, innerWidth * .11)]);
+  art.draw(clock);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - last < 1000 / FPS - 3) return;
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const still = reduced.matches;
+  if (!still) clock += dt;
+  easeRoom(dt);
+  if (still) { // Draw only when something changed.
+    const key = JSON.stringify([state, room, innerWidth, innerHeight]);
+    if (key === frame.key) return;
+    frame.key = key;
+  }
+  paint(state.style, dt, still);
+  if (leaving && now < leaving.until) paint(leaving.style, dt, still); else leaving = null;
+}
+
+/* ---- The palette: Clio's sheet, instant, no scrollbar ---- */
+const NAMES = { hex: "Hexagon wall", contours: "Living contours" };
+const LISTS = {
+  root: () => [
+    { label: "Open", key: "Ctrl+O" }, { label: "Reopen", key: "Ctrl+Shift+T" }, { label: "Recent" },
+    { label: "Idle screen", go: "idle screen" }, { label: "Colors", key: METAL_RAMPS[state.metal].label, go: "colors" },
+    { label: "Size", key: "+ -" }, { label: "Light/dark", key: "i" },
+  ],
+  "idle screen": () => Object.entries(NAMES).map(([id, label]) => ({ label, set: ["style", id] })),
+  colors: () => Object.entries(METAL_RAMPS).map(([id, { label }]) => ({ label, set: ["metal", id] })),
+};
+let list = "root", focus = 3, shown = [], kept = null;
+function drawList() {
+  const typed = $("filter").value.trim().toLowerCase();
+  shown = LISTS[list]().filter((row) => row.label.toLowerCase().includes(typed));
+  focus = Math.max(0, Math.min(focus, shown.length - 1));
+  const rows = Math.min(7, Math.max(1, shown.length));
+  $("list").style.setProperty("--rows", rows);
+  $("list").replaceChildren(...shown.map((row, i) => {
+    const el = document.createElement("div"), add = (tag, text) => { const part = document.createElement(tag); part.textContent = text; el.append(part); };
+    el.setAttribute("role", "option"); el.setAttribute("aria-selected", i === focus); el.dataset.i = i;
+    if (typed) { el.style.gridRow = rows - i % rows; el.style.gridColumn = Math.floor(i / rows) + 1; } // best match by the input
+    add("span", row.label);
+    if (row.set && kept[row.set[0]] === row.set[1]) add("b", "*");
+    if (row.key) add("i", row.key);
+    return el;
+  }));
+  if (!shown.length) $("list").innerHTML = "<p>No match</p>";
+  $("crumb").hidden = list === "root"; $("crumb").textContent = `${list} ›`;
+  $("keys").textContent = list === "root" ? "↵ run · esc" : "↵ keep · esc put back";
+}
+function select(i) { if (i === focus || !shown[i]) return; focus = i; drawList(); }
+function openList(name) {
+  const from = list; list = name; $("filter").value = ""; kept = { style: state.style, metal: state.metal };
+  const at = LISTS[name]().findIndex((row) => (row.set ? kept[row.set[0]] === row.set[1] : row.go === from));
+  focus = Math.max(0, at); drawList();
+}
+const putBack = () => { if (list !== "root") { setStyle(kept.style); setMetal(kept.metal); } };
+function run() {
+  const row = shown[focus];
+  if (row?.go) openList(row.go);
+  else if (row?.set) { apply(row); kept[row.set[0]] = row.set[1]; drawList(); }
+  // The other rows only take the highlight here: there is no reader behind this preview.
+}
+const apply = ({ set: [what, id] }) => (what === "style" ? setStyle(id) : setMetal(id));
+function back() { if (list === "root") return setView("art"); putBack(); openList("root"); }
+
+/* ---- Settings ---- */
+const press = (selector, on) => document.querySelectorAll(selector).forEach((b) => b.setAttribute("aria-pressed", on(b)));
+function setStyle(style) {
+  if (style !== state.style) { leaving = { style: state.style, until: performance.now() + 450 }; state.style = style; }
+  for (const id in NAMES) $(id).classList.toggle("on", id === style);
+  press("[data-style]", (b) => b.dataset.style === style);
+}
+function setMetal(metal) {
+  state.metal = metal;
+  for (const [name, value] of Object.entries(rampVariables(metal))) root.style.setProperty(name.replace("--tab-", "--"), value);
+  for (const id in engines) engines[id].setColours(wallColours());
+  press("[data-metal]", (b) => b.dataset.metal === metal); $("name").textContent = METAL_RAMPS[metal].label;
+}
+const SAY = {
+  art: ["", "The wall on its own. Compare it with Contours."],
+  palette: ["Art follows the row", touch.matches ? "Slide a finger over the list. The art beside your row gets a little brighter." : "Press ↑ and ↓. The art beside your row gets a little brighter."],
+  books: ["Dim behind titles", "The art goes darker only where there are words."],
+};
+function setView(view) {
+  if (state.view === "palette" && view !== "palette") putBack();
+  state.view = view;
+  $("palette").hidden = view !== "palette"; $("books").hidden = view !== "books";
+  if (view === "palette") { openList("root"); focus = 3; drawList(); if (!touch.matches) $("filter").focus(); }
+  press("[data-view]", (b) => b.dataset.view === view);
+  const [label, words] = SAY[view];
+  $("toggle").hidden = !label; $("label").textContent = label; $("words").textContent = words;
+  $("toggle").setAttribute("aria-checked", view === "palette" ? state.follow : state.dim);
+}
+
+$("metals").innerHTML = Object.entries(METAL_RAMPS).map(([id, { label, stops }]) => `<button data-metal="${id}" aria-label="${label}" title="${label}"><i style="background:linear-gradient(135deg,${stops[0]},${stops[1]} 40%,${stops[2]})"></i></button>`).join("") + '<span id="name"></span>';
+$("controls").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.view) setView(b.dataset.view);
+  if (b.dataset.style || b.dataset.metal) {
+    if (b.dataset.style) setStyle(b.dataset.style); else setMetal(b.dataset.metal);
+    if (state.view === "palette") { kept = { style: state.style, metal: state.metal }; drawList(); }
+  }
+  if (b.id === "toggle") { const what = state.view === "palette" ? "follow" : "dim"; state[what] = !state[what]; b.setAttribute("aria-checked", state[what]); }
+  if (b.id === "hide") { $("controls").hidden = true; $("show").hidden = false; }
+};
+$("show").onclick = () => { $("controls").hidden = false; $("show").hidden = true; };
+$("colon").onclick = () => setView("palette");
+$("crumb").onclick = back;
+$("filter").readOnly = touch.matches;
+$("filter").oninput = () => { putBack(); focus = 0; drawList(); };
+/* A moving pointer or finger takes the highlight; a tap or click runs the row. */
+const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest("#list [data-i]");
+$("sheet").onpointerdown = (e) => { const el = under(e); if (el) select(+el.dataset.i); };
+$("sheet").onpointermove = (e) => { const el = under(e); if (el) select(+el.dataset.i); };
+$("sheet").onclick = (e) => { if (under(e)) run(); };
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (state.view !== "palette") { if (e.key === ":") { e.preventDefault(); setView("palette"); } return; }
+  const inControls = e.target.closest?.("#controls, #crumb, #show"), up = $("filter").value.trim() ? 1 : -1;
+  const steps = { ArrowUp: up, ArrowDown: -up, ArrowRight: 7, ArrowLeft: -7 };
+  if (e.key in steps) { const before = focus; select(focus + steps[e.key]); if (focus !== before && shown[focus].set) apply(shown[focus]); }
+  else if (e.key === "Escape") back();
+  else if (e.key === "Enter" && !inControls) run();
+  else if (e.key === "Backspace" && !inControls && !$("filter").value && list !== "root") back();
+  else return;
+  e.preventDefault();
+});
+
+setMetal(state.metal); setStyle(state.style); setView("art");
+try { engine("hex"); engine("contours"); requestAnimationFrame(frame); } catch (error) { console.error(error); $("lost").hidden = false; }
+window.preview = { engines, state, room }; // for measuring
+</script>
+</body>
+</html>
