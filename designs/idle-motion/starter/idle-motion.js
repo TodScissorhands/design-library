@@ -2494,6 +2494,27 @@ void main() {
     pos = clamp(pos, 0.0, 0.9999);
     gl_FragColor = vec4(fract(pos * 255.0), floor(pos * 255.0) / 255.0);
 }`;
+  var recolorFrag = `precision highp float;
+
+uniform sampler2D u_screen;
+uniform vec3 u_from[4];
+uniform vec3 u_to[4];
+
+varying vec2 v_tex_pos;
+
+void main() {
+    vec4 c = texture2D(u_screen, 1.0 - v_tex_pos); // premultiplied
+    vec3 ink = c.rgb / max(c.a, 1e-4);
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec3 d = ink - u_from[i];
+        float w = 1.0 / (dot(d, d) + 1e-4);
+        sum += u_to[i] * w;
+        total += w;
+    }
+    gl_FragColor = vec4(sum / total * c.a, c.a);
+}`;
   function trailFormat(gl, want) {
     const byte = { type: gl.UNSIGNED_BYTE, byte: true };
     if (want !== "half")
@@ -2550,6 +2571,7 @@ void main() {
     presentProgram;
     updateProgram;
     rescaleProgram = null;
+    recolorProgram = null;
     quadBuffer;
     framebuffer;
     format;
@@ -2648,6 +2670,25 @@ void main() {
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       gl.disable(gl.BLEND);
       this.present(this.backgroundTexture);
+    }
+    recolor(colors) {
+      const gl = this.gl;
+      this.recolorProgram ??= createProgram(gl, quadVert2, recolorFrag);
+      const program = this.recolorProgram;
+      const four = (list) => [0, 1, 2, 3].flatMap((i) => list[Math.min(i, list.length - 1)]);
+      bindFramebuffer(gl, this.framebuffer, this.screenTexture);
+      gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      gl.disable(gl.BLEND);
+      gl.useProgram(program.program);
+      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture(gl, this.backgroundTexture, 2);
+      gl.uniform1i(program.u_screen, 2);
+      gl.uniform3fv(program["u_from[0]"], four(this.colors));
+      gl.uniform3fv(program["u_to[0]"], four(colors));
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      bindFramebuffer(gl, null);
+      [this.backgroundTexture, this.screenTexture] = [this.screenTexture, this.backgroundTexture];
+      this.colors = colors;
     }
     dispose() {
       const gl = this.gl;
@@ -3931,7 +3972,6 @@ void main() {
     const simDt = 1 / SIM_HZ;
     let lastT = null;
     let simT = 0;
-    let clearT = 0;
     let simAcc = 0;
     let stampAcc = 0;
     let fadeAcc = 0;
@@ -4007,7 +4047,7 @@ void main() {
         }
         const alphaTo = simAcc / simDt;
         const alphaFrom = stepped ? 0 : Math.max(0, alphaTo - dt / simDt);
-        wind.appear = smoothstep((simT - clearT) / APPEAR_S);
+        wind.appear = smoothstep(simT / APPEAR_S);
         wind.frame(fade, stamps, alphaFrom, alphaTo, simT - simDt * (1 - alphaFrom), simT - simDt * (1 - alphaTo));
         drawn = true;
       },
@@ -4026,9 +4066,8 @@ void main() {
         if (lost)
           return false;
         look = hairLook(theme, count);
+        wind.recolor(look.colors.map(rgb01));
         applyLook(look);
-        wind.clear();
-        clearT = simT;
         wind.presentLatest();
         return true;
       },
