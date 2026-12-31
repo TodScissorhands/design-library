@@ -1,0 +1,18 @@
+{
+  "name": "clio-idle-motion",
+  "private": true,
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests",
+    "build:starter": "bun build src/starter.ts --format=iife --outfile=../starter/idle-motion.js --banner=\"$(cat scripts/starter-banner.txt)\""
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}
