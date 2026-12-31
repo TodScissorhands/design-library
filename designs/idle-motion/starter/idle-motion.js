@@ -2075,6 +2075,746 @@ void main() {
   }
   var sameSize = (a, b) => !!a && !!b && a.width === b.width && a.height === b.height;
 
+  // src/ambient/idle/hair.ts
+  var HAIR_FIELD = { scaleCss: 1073, stream: [0.97, 0.51], origin: [6.93, -3.93] };
+  function hairLook(theme, particles) {
+    const { colors, weights } = themeInks(theme, 4);
+    return {
+      background: theme.background,
+      colors,
+      weights,
+      widthCss: [1, 3],
+      antialias: true,
+      alpha: 0.22,
+      life: [14, 26],
+      fadeIn: 6,
+      fadeOut: 4,
+      particles,
+      speed: 20,
+      trail: 9,
+      drift: 1,
+      field: HAIR_FIELD
+    };
+  }
+  var HAIR_MARGIN = 208;
+  var HAIR_DENSITY = 7000 / (1440 * 900);
+
+  // src/ambient/idle/hairField.ts
+  var LOOP_S2 = 360;
+  var CELL_CSS3 = 16;
+  var KEY_S2 = 1;
+  var LOOP_RADIUS2 = 0.6;
+  var DIFF = 0.02;
+  function createHairField(seed, cssWidth, cssHeight, shape, marginCss = 0) {
+    const freq = 1 / shape.scaleCss;
+    const [ox, oy] = shape.origin;
+    const [streamX, streamY] = shape.stream;
+    const margin = marginCss / CELL_CSS3;
+    const cols = Math.ceil(cssWidth / CELL_CSS3 + 2 * margin) + 2;
+    const rows = Math.ceil(cssHeight / CELL_CSS3 + 2 * margin) + 2;
+    const n = cols * rows;
+    const noiseA = createNoise3(deriveSeed(seed, 71));
+    const noiseB = createNoise3(deriveSeed(seed, 72));
+    const keys = [0, 1, 2].map(() => ({ vx: new Float32Array(n), vy: new Float32Array(n), phase: 0 }));
+    const vx = new Float32Array(n);
+    const vy = new Float32Array(n);
+    let building = 2;
+    let buildRow = 0;
+    const fill = (key, phase, r0, r1) => {
+      const c = Math.cos(phase) * LOOP_RADIUS2, s = Math.sin(phase) * LOOP_RADIUS2;
+      const potential = (x, y) => 0.71 * (noiseA(x + ox, y + oy, c) + noiseB(x + oy + 40, y - ox - 17, s));
+      for (let row = r0;row < r1; row++) {
+        for (let col = 0;col < cols; col++) {
+          const x = (col - 1 - margin) * CELL_CSS3 * freq, y = (row - 1 - margin) * CELL_CSS3 * freq;
+          const p = potential(x, y);
+          const u = streamX + (potential(x, y + DIFF) - p) / DIFF;
+          const v = streamY - (potential(x + DIFF, y) - p) / DIFF;
+          const speed = Math.hypot(u, v) || 1;
+          const m = (0.5 + 0.4 * Math.min(1, speed)) / speed;
+          const i = row * cols + col;
+          key.vx[i] = u * m;
+          key.vy[i] = v * m;
+        }
+      }
+    };
+    let keyIndex = 0;
+    let phaseOf = (k) => k * KEY_S2;
+    let driftRate = 0;
+    return {
+      cols,
+      rows,
+      vx,
+      vy,
+      reset(t, drift) {
+        driftRate = drift * Math.PI * 2 / LOOP_S2;
+        phaseOf = (k) => k * KEY_S2 * driftRate;
+        keyIndex = Math.floor(t / KEY_S2);
+        for (let j = 0;j < 3; j++) {
+          keys[j].phase = phaseOf(keyIndex + j);
+          fill(keys[j], keys[j].phase, 0, rows);
+        }
+        building = 2;
+        buildRow = rows;
+      },
+      sample(x, y, out) {
+        const gx = x / CELL_CSS3 + 1 + margin, gy = y / CELL_CSS3 + 1 + margin;
+        const cx = Math.floor(gx), cy = Math.floor(gy);
+        if (cx < 0 || cy < 0 || cx >= cols - 1 || cy >= rows - 1)
+          return false;
+        const u = gx - cx, v = gy - cy, j = cy * cols + cx;
+        const ax = vx[j] + (vx[j + 1] - vx[j]) * u, bx = vx[j + cols] + (vx[j + cols + 1] - vx[j + cols]) * u;
+        const ay = vy[j] + (vy[j + 1] - vy[j]) * u, by = vy[j + cols] + (vy[j + cols + 1] - vy[j + cols]) * u;
+        out[0] = ax + (bx - ax) * v;
+        out[1] = ay + (by - ay) * v;
+        return true;
+      },
+      update(t) {
+        let k = Math.floor(t / KEY_S2);
+        while (k > keyIndex) {
+          if (buildRow < rows)
+            fill(keys[building], keys[building].phase, buildRow, rows);
+          keys.push(keys.shift());
+          keyIndex++;
+          building = 2;
+          keys[2].phase = phaseOf(keyIndex + 2);
+          buildRow = 0;
+          if (k - keyIndex > 3) {
+            this.reset(t, driftRate * LOOP_S2 / (Math.PI * 2));
+            k = keyIndex;
+          }
+        }
+        const f = Math.min(1, Math.max(0, t / KEY_S2 - keyIndex));
+        if (buildRow < rows) {
+          const target = Math.min(rows, Math.ceil(f / 0.8 * rows) + 1);
+          fill(keys[building], keys[building].phase, buildRow, target);
+          buildRow = target;
+        }
+        const a = keys[0], b = keys[1];
+        const g = 1 - f;
+        for (let i = 0;i < n; i++) {
+          vx[i] = a.vx[i] * g + b.vx[i] * f;
+          vy[i] = a.vy[i] * g + b.vy[i] * f;
+        }
+      }
+    };
+  }
+
+  // src/ambient/idle/hairGl.ts
+  function createShader(gl, type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(shader) ?? "shader compile failed");
+    }
+    return shader;
+  }
+  function createProgram(gl, vertexSource, fragmentSource) {
+    const program = gl.createProgram();
+    const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) ?? "program link failed");
+    }
+    const wrapper = { program };
+    const numAttributes = gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES);
+    for (let i = 0;i < numAttributes; i++) {
+      const attribute = gl.getActiveAttrib(program, i);
+      wrapper[attribute.name] = gl.getAttribLocation(program, attribute.name);
+    }
+    const numUniforms = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0;i < numUniforms; i++) {
+      const uniform = gl.getActiveUniform(program, i);
+      wrapper[uniform.name] = gl.getUniformLocation(program, uniform.name);
+    }
+    return wrapper;
+  }
+  function createTexture(gl, filter, data, width, height) {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return texture;
+  }
+  function bindTexture(gl, texture, unit) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+  }
+  function createBuffer(gl, data) {
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return buffer;
+  }
+  function bindAttribute(gl, buffer, attribute, numComponents) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(attribute);
+    gl.vertexAttribPointer(attribute, numComponents, gl.FLOAT, false, 0, 0);
+  }
+  function bindFramebuffer(gl, framebuffer, texture) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    if (texture) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    }
+  }
+  var decode = `vec2 decodePos(vec4 c) { return vec2(c.r / 255.0 + c.b, c.g / 255.0 + c.a); }`;
+  var hash11 = `// hash11, "Hash without Sine", Copyright (c) 2014 David Hoskins, MIT
+float hash11(float p) {
+    p = fract(p * .1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}`;
+  var life = `${hash11}
+uniform vec2 u_life; // shortest, longest life in seconds
+float life_length(float slot) { return mix(u_life.x, u_life.y, hash11(slot * 1.91 + 3.7)); }
+// Lives lived up to a time, with the fraction of the current one.
+float life_at(float slot, float time) { return time / life_length(slot) + hash11(slot * 0.73 + 11.3); }
+// Parked: left the scene and its margin; waits there, undrawn, for its next life.
+float parked(vec2 pos) { return float(pos.x <= 0.0 || pos.y <= 0.0 || pos.x >= 0.9998 || pos.y >= 0.9998); }`;
+  var drawVert = `precision highp float;
+
+attribute float a_index;
+
+uniform highp sampler2D u_particles;
+uniform highp sampler2D u_particles_prev;
+uniform float u_particles_res;
+uniform vec2 u_point_size; // min, max diameter (device px)
+uniform float u_rim;       // 1: antialiased round points get a 1 px rim
+uniform float u_alpha;     // draw at this point between the previous and current state
+uniform float u_jump;      // a move longer than this (scene fraction) is a respawn: not drawn
+uniform float u_time;      // seconds at this stamp
+uniform vec2 u_life_fade;  // seconds a particle takes to appear, and to go
+uniform float u_appear;    // 0 to 1: all particles, on an empty canvas
+uniform vec2 u_margin;     // the part of the particle domain outside the canvas, per side
+
+varying vec2 v_particle_pos;
+varying float v_size;
+varying float v_pick;
+varying float v_strength; // fades the particle in and out
+
+${decode}
+${life}
+
+void main() {
+    // The texel's centre: at its edge (as upstream) rounding can read the neighbour's position.
+    float row = floor((a_index + 0.5) / u_particles_res);
+    vec2 uv = (vec2(a_index - row * u_particles_res, row) + 0.5) / u_particles_res;
+    vec2 pos = decodePos(texture2D(u_particles, uv));
+    vec2 prev = decodePos(texture2D(u_particles_prev, uv));
+    float skip = max(step(u_jump, distance(prev, pos)), parked(pos));
+    pos = mix(prev, pos, u_alpha);
+    v_particle_pos = pos;
+
+    float h1 = hash11(a_index + 0.5);
+    float h2 = hash11(a_index * 1.37 + 7.1);
+    v_pick = h2;
+    // In at the start of a life and out before its end, so no particle pops up as a dot. Squared:
+    // stamps overlap into a solid head, so the first seconds must be fainter still.
+    float span = life_length(a_index);
+    float age = fract(life_at(a_index, u_time)) * span;
+    float rise = smoothstep(0.0, u_life_fade.x, age);
+    v_strength = u_appear * rise * rise * (1.0 - smoothstep(span - u_life_fade.y, span, age));
+    v_size = mix(u_point_size.x, u_point_size.y, h1 * h1); // skewed towards the thin end
+    gl_PointSize = v_size + u_rim;
+
+    pos = (pos - u_margin) / (1.0 - 2.0 * u_margin);
+    // Skipped particles are moved outside the clip volume (no discard in a vertex shader).
+    gl_Position = mix(vec4(2.0 * pos.x - 1.0, 1.0 - 2.0 * pos.y, 0, 1), vec4(4.0, 4.0, 0.0, 1.0), skip);
+}`;
+  var drawFrag = `precision mediump float;
+
+uniform sampler2D u_wind;
+uniform vec2 u_wind_min;
+uniform vec2 u_wind_max;
+uniform vec2 u_wind_scale;
+uniform vec2 u_wind_offset;
+uniform float u_alpha_ink;
+uniform float u_aa;
+uniform vec3 u_colors[4];
+uniform vec3 u_weights; // cumulative thresholds for colours 0..2 (colour 3 takes the rest)
+
+varying vec2 v_particle_pos;
+varying float v_size;
+varying float v_pick;
+varying float v_strength; // fades the particle in and out
+
+void main() {
+    vec2 velocity = mix(u_wind_min, u_wind_max, texture2D(u_wind, u_wind_offset + v_particle_pos * u_wind_scale).rg);
+    float speed_t = length(velocity) / length(u_wind_max);
+    float cover = 1.0;
+    if (u_aa > 0.5) {
+        float r = length(gl_PointCoord - 0.5) * (v_size + 1.0);
+        cover = clamp(v_size * 0.5 + 0.5 - r, 0.0, 1.0);
+    }
+    vec3 c = v_pick < u_weights.x ? u_colors[0] : v_pick < u_weights.y ? u_colors[1] : v_pick < u_weights.z ? u_colors[2] : u_colors[3];
+    float a = u_alpha_ink * (0.45 + 0.55 * clamp(speed_t * 1.4, 0.0, 1.0)) * cover * v_strength;
+    gl_FragColor = vec4(c * a, a); // premultiplied
+}`;
+  var quadVert2 = `precision highp float;
+
+attribute vec2 a_pos;
+
+varying vec2 v_tex_pos;
+
+void main() {
+    v_tex_pos = a_pos;
+    gl_Position = vec4(1.0 - 2.0 * a_pos, 0, 1);
+}`;
+  var updateVert = `precision highp float;
+
+attribute vec2 a_pos;
+
+varying vec2 v_tex_pos;
+
+void main() {
+    v_tex_pos = a_pos;
+    gl_Position = vec4(2.0 * a_pos - 1.0, 0, 1);
+}`;
+  var screenFrag = (byteTrails) => `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform sampler2D u_screen;
+uniform float u_opacity;
+
+varying vec2 v_tex_pos;
+
+void main() {
+    vec4 color = texture2D(u_screen, 1.0 - v_tex_pos);
+    ${byteTrails ? `// a hack to guarantee opacity fade out even with a value close to 1.0
+    gl_FragColor = vec4(floor(255.0 * color * u_opacity) / 255.0);` : `// half-float trails: an exact fade, plus a tiny floor so faint values still reach zero
+    gl_FragColor = u_opacity >= 1.0 ? color : max(color * u_opacity - 1.0 / 32768.0, 0.0);`}
+}`;
+  var presentFrag = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform sampler2D u_screen;
+uniform vec3 u_bg;
+
+varying vec2 v_tex_pos;
+
+void main() {
+    vec4 c = texture2D(u_screen, 1.0 - v_tex_pos); // premultiplied
+    gl_FragColor = vec4(u_bg * (1.0 - c.a) + min(c.rgb, vec3(1.0)), 1.0);
+}`;
+  var updateFrag = `precision highp float;
+
+uniform highp sampler2D u_particles;
+uniform sampler2D u_wind;
+uniform vec2 u_wind_res;
+uniform vec2 u_wind_min;
+uniform vec2 u_wind_max;
+uniform vec2 u_wind_scale;
+uniform vec2 u_wind_offset;
+uniform float u_rand_seed;
+uniform vec2 u_speed;
+uniform float u_particles_res;
+uniform float u_time;
+uniform float u_time_prev;
+
+varying vec2 v_tex_pos;
+
+${life}
+
+// pseudo-random generator: hash12, "Hash without Sine", Copyright (c) 2014 David Hoskins, MIT
+float rand(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * .1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// wind speed lookup; use manual bilinear filtering based on 4 adjacent pixels for smooth interpolation
+vec2 lookup_wind(const vec2 uv) {
+    vec2 px = 1.0 / u_wind_res;
+    vec2 vc = (floor(uv * u_wind_res) + 0.5) * px;
+    vec2 f = fract(uv * u_wind_res);
+    vec2 tl = texture2D(u_wind, vc).rg;
+    vec2 tr = texture2D(u_wind, vc + vec2(px.x, 0)).rg;
+    vec2 bl = texture2D(u_wind, vc + vec2(0, px.y)).rg;
+    vec2 br = texture2D(u_wind, vc + px).rg;
+    return mix(mix(tl, tr, f.x), mix(bl, br, f.x), f.y);
+}
+
+void main() {
+    vec4 color = texture2D(u_particles, v_tex_pos);
+    vec2 pos = vec2(
+        color.r / 255.0 + color.b,
+        color.g / 255.0 + color.a); // decode particle position from pixel RGBA
+
+    vec2 velocity = mix(u_wind_min, u_wind_max, lookup_wind(u_wind_offset + pos * u_wind_scale));
+
+    // screen space (y down), no projection: move by speed × frame time
+    pos = pos + velocity * u_speed * (1.0 - parked(pos));
+
+    // a random seed to use for the particle drop
+    vec2 seed = v_tex_pos * 4096.0 + pos * 113.0 + u_rand_seed * 1000.0;
+
+    // Only the end of a life moves a particle, while it is invisible: to a random place.
+    vec2 cell = floor(v_tex_pos * u_particles_res);
+    float slot = cell.x + cell.y * u_particles_res;
+    float drop = step(0.5, floor(life_at(slot, u_time)) - floor(life_at(slot, u_time_prev)));
+
+    vec2 random_pos = vec2(
+        rand(seed + 17.3),
+        rand(seed + 41.9));
+    pos = clamp(mix(pos, random_pos, drop), 0.0, 0.9999);
+
+    // encode the new particle position back into RGBA
+    gl_FragColor = vec4(
+        fract(pos * 255.0),
+        floor(pos * 255.0) / 255.0);
+}`;
+  var rescaleFrag = `precision highp float;
+
+uniform highp sampler2D u_particles;
+uniform vec2 u_ratio;
+
+varying vec2 v_tex_pos;
+
+${life}
+
+void main() {
+    vec4 color = texture2D(u_particles, v_tex_pos);
+    vec2 pos = vec2(color.r / 255.0 + color.b, color.g / 255.0 + color.a);
+    // A parked particle stays parked: at the old edge it would now be inside.
+    pos = parked(pos) > 0.5 ? vec2(0.9999) : pos * u_ratio;
+    pos = clamp(pos, 0.0, 0.9999);
+    gl_FragColor = vec4(fract(pos * 255.0), floor(pos * 255.0) / 255.0);
+}`;
+  function trailFormat(gl, want) {
+    const byte = { type: gl.UNSIGNED_BYTE, byte: true };
+    if (want !== "half")
+      return byte;
+    const half = gl.getExtension("OES_texture_half_float");
+    if (!half || !gl.getExtension("EXT_color_buffer_half_float"))
+      return byte;
+    gl.getExtension("OES_texture_half_float_linear");
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 4, 4, 0, gl.RGBA, half.HALF_FLOAT_OES, null);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(texture);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return ok ? { type: half.HALF_FLOAT_OES, byte: false } : byte;
+  }
+  function createTrailTexture(gl, format, width, height) {
+    if (format.byte)
+      return createTexture(gl, gl.NEAREST, new Uint8Array(width * height * 4), width, height);
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, format.type, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return texture;
+  }
+
+  class HairGL {
+    rng;
+    gl;
+    speed = [0, 0];
+    life = [14, 26];
+    lifeFade = [6, 4];
+    appear = 1;
+    margin = [0, 0];
+    pointSize = [1, 1];
+    antialias = false;
+    particleAlpha = 0.85;
+    background = [1, 1, 1];
+    colors = [[0, 0, 0]];
+    weights = [1];
+    jump = 0.02;
+    byteTrails;
+    drawProgram;
+    screenProgram;
+    presentProgram;
+    updateProgram;
+    rescaleProgram = null;
+    quadBuffer;
+    framebuffer;
+    format;
+    backgroundTexture;
+    screenTexture;
+    particleStateTexture0;
+    particleStateTexture1;
+    particleStatePrev = null;
+    particleIndexBuffer;
+    particleStateResolution = 0;
+    _numParticles = 0;
+    windTexture = null;
+    windBytes = new Uint8Array(0);
+    windData = null;
+    simTime = 0;
+    simTimePrev = 0;
+    constructor(gl, rng, options = {}) {
+      this.rng = rng;
+      this.gl = gl;
+      this.format = trailFormat(gl, options.trails ?? "byte");
+      this.byteTrails = this.format.byte;
+      this.drawProgram = createProgram(gl, drawVert, drawFrag);
+      this.screenProgram = createProgram(gl, quadVert2, screenFrag(this.format.byte));
+      this.presentProgram = createProgram(gl, quadVert2, presentFrag);
+      this.updateProgram = createProgram(gl, updateVert, updateFrag);
+      this.quadBuffer = createBuffer(gl, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
+      this.framebuffer = gl.createFramebuffer();
+      this.resize();
+    }
+    resize() {
+      const gl = this.gl;
+      this.backgroundTexture = createTrailTexture(gl, this.format, gl.canvas.width, gl.canvas.height);
+      this.screenTexture = createTrailTexture(gl, this.format, gl.canvas.width, gl.canvas.height);
+    }
+    set numParticles(numParticles) {
+      const gl = this.gl;
+      const particleRes = this.particleStateResolution = Math.ceil(Math.sqrt(numParticles));
+      this._numParticles = particleRes * particleRes;
+      const particleState = new Uint8Array(this._numParticles * 4);
+      for (let i = 0;i < particleState.length; i++) {
+        particleState[i] = Math.floor(this.rng() * 256);
+      }
+      this.particleStateTexture0 = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
+      this.particleStateTexture1 = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
+      this.particleStatePrev = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
+      const particleIndices = new Float32Array(this._numParticles);
+      for (let i = 0;i < this._numParticles; i++)
+        particleIndices[i] = i;
+      this.particleIndexBuffer = createBuffer(gl, particleIndices);
+    }
+    get numParticles() {
+      return this._numParticles;
+    }
+    grow(oldWidth, oldHeight, ratio = [oldWidth / this.gl.canvas.width, oldHeight / this.gl.canvas.height]) {
+      const gl = this.gl;
+      const W = gl.canvas.width, H = gl.canvas.height;
+      const old = this.backgroundTexture;
+      const spare = this.screenTexture;
+      this.backgroundTexture = createTrailTexture(gl, this.format, W, H);
+      this.screenTexture = createTrailTexture(gl, this.format, W, H);
+      bindFramebuffer(gl, this.framebuffer, this.backgroundTexture);
+      gl.viewport(0, H - oldHeight, oldWidth, oldHeight);
+      gl.disable(gl.BLEND);
+      this.drawTexture(old, 1);
+      bindFramebuffer(gl, null);
+      gl.deleteTexture(old);
+      gl.deleteTexture(spare);
+      if (this._numParticles > 0) {
+        this.rescaleState(this.particleStateTexture0, this.particleStateTexture1, ratio);
+        [this.particleStateTexture0, this.particleStateTexture1] = [this.particleStateTexture1, this.particleStateTexture0];
+        if (this.particleStatePrev) {
+          this.rescaleState(this.particleStatePrev, this.particleStateTexture1, ratio);
+          [this.particleStatePrev, this.particleStateTexture1] = [this.particleStateTexture1, this.particleStatePrev];
+        }
+      }
+      this.presentLatest();
+    }
+    rescaleState(from, to, ratio) {
+      const gl = this.gl;
+      this.rescaleProgram ??= createProgram(gl, updateVert, rescaleFrag);
+      const program = this.rescaleProgram;
+      bindFramebuffer(gl, this.framebuffer, to);
+      gl.viewport(0, 0, this.particleStateResolution, this.particleStateResolution);
+      gl.useProgram(program.program);
+      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture(gl, from, 1);
+      gl.uniform1i(program.u_particles, 1);
+      gl.uniform2f(program.u_ratio, ...ratio);
+      gl.uniform2f(program.u_life, ...this.life);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      bindFramebuffer(gl, null);
+    }
+    presentLatest() {
+      const gl = this.gl;
+      bindFramebuffer(gl, null);
+      gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      gl.disable(gl.BLEND);
+      this.present(this.backgroundTexture);
+    }
+    dispose() {
+      const gl = this.gl;
+      for (const t of [this.backgroundTexture, this.screenTexture, this.particleStateTexture0, this.particleStateTexture1, this.particleStatePrev, this.windTexture])
+        if (t)
+          gl.deleteTexture(t);
+      gl.deleteFramebuffer(this.framebuffer);
+    }
+    setWind(windData) {
+      const gl = this.gl;
+      this.windData = windData;
+      const n = windData.cols * windData.rows;
+      if (this.windBytes.length !== n * 4) {
+        if (this.windTexture)
+          gl.deleteTexture(this.windTexture);
+        this.windBytes = new Uint8Array(n * 4);
+        this.windTexture = createTexture(gl, gl.NEAREST, this.windBytes, windData.cols, windData.rows);
+      }
+      const b = this.windBytes;
+      for (let i = 0, k = 0;i < n; i++, k += 4) {
+        b[k] = Math.round((windData.vx[i] + 1) * 127.5);
+        b[k + 1] = Math.round((windData.vy[i] + 1) * 127.5);
+        b[k + 3] = 255;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.windTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, windData.cols, windData.rows, gl.RGBA, gl.UNSIGNED_BYTE, b);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+    simulate(time) {
+      const gl = this.gl;
+      if (!this.windTexture || !this.windData || !this.particleStatePrev)
+        return;
+      this.simTimePrev = this.simTime;
+      this.simTime = time;
+      bindTexture(gl, this.windTexture, 0);
+      bindTexture(gl, this.particleStateTexture0, 1);
+      this.updateParticles();
+      [this.particleStatePrev, this.particleStateTexture1] = [this.particleStateTexture1, this.particleStatePrev];
+    }
+    frame(fade, stamps, alphaFrom, alphaTo, timeFrom, timeTo) {
+      const gl = this.gl;
+      if (!this.windTexture || !this.windData || !this.particleStatePrev)
+        return;
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.STENCIL_TEST);
+      bindTexture(gl, this.windTexture, 0);
+      bindTexture(gl, this.particleStateTexture0, 1);
+      bindTexture(gl, this.particleStatePrev, 3);
+      bindFramebuffer(gl, this.framebuffer, this.screenTexture);
+      gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      this.drawTexture(this.backgroundTexture, fade);
+      const n = Math.max(0, Math.floor(stamps));
+      for (let k = 1;k <= n; k++) {
+        const f = k / n;
+        this.drawParticles(alphaFrom + f * (alphaTo - alphaFrom), timeFrom + f * (timeTo - timeFrom));
+      }
+      this.finishFrame();
+    }
+    clear() {
+      const gl = this.gl;
+      for (const t of [this.backgroundTexture, this.screenTexture]) {
+        bindFramebuffer(gl, this.framebuffer, t);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      bindFramebuffer(gl, null);
+    }
+    finishFrame() {
+      const gl = this.gl;
+      bindFramebuffer(gl, null);
+      gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      gl.disable(gl.BLEND);
+      this.present(this.screenTexture);
+      const temp = this.backgroundTexture;
+      this.backgroundTexture = this.screenTexture;
+      this.screenTexture = temp;
+    }
+    drawTexture(texture, opacity) {
+      const gl = this.gl;
+      const program = this.screenProgram;
+      gl.useProgram(program.program);
+      gl.disable(gl.BLEND);
+      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture(gl, texture, 2);
+      gl.uniform1i(program.u_screen, 2);
+      gl.uniform1f(program.u_opacity, opacity);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    present(texture) {
+      const gl = this.gl;
+      const program = this.presentProgram;
+      gl.useProgram(program.program);
+      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture(gl, texture, 2);
+      gl.uniform1i(program.u_screen, 2);
+      gl.uniform3f(program.u_bg, ...this.background);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+    drawParticles(alpha, time) {
+      const gl = this.gl;
+      const program = this.drawProgram;
+      const wind = this.windData;
+      gl.useProgram(program.program);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      bindAttribute(gl, this.particleIndexBuffer, program.a_index, 1);
+      gl.uniform1i(program.u_wind, 0);
+      gl.uniform1i(program.u_particles, 1);
+      gl.uniform1i(program.u_particles_prev, 3);
+      gl.uniform1f(program.u_alpha, alpha);
+      gl.uniform1f(program.u_jump, this.jump);
+      gl.uniform1f(program.u_particles_res, this.particleStateResolution);
+      gl.uniform2f(program.u_point_size, ...this.pointSize);
+      gl.uniform1f(program.u_rim, this.antialias ? 1 : 0);
+      gl.uniform1f(program.u_aa, this.antialias ? 1 : 0);
+      gl.uniform1f(program.u_time, time);
+      gl.uniform2f(program.u_life, ...this.life);
+      gl.uniform2f(program.u_life_fade, ...this.lifeFade);
+      gl.uniform1f(program.u_appear, this.appear);
+      gl.uniform2f(program.u_margin, ...this.margin);
+      gl.uniform1f(program.u_alpha_ink, this.particleAlpha);
+      const cols = [0, 1, 2, 3].map((i) => this.colors[Math.min(i, this.colors.length - 1)]);
+      gl.uniform3fv(program["u_colors[0]"], cols.flat());
+      const total = this.weights.reduce((a, b) => a + b, 0) || 1;
+      const cum = [];
+      let acc = 0;
+      for (let i = 0;i < 3; i++) {
+        acc += (this.weights[i] ?? 0) / total;
+        cum.push(this.weights.length > i + 1 ? acc : 2);
+      }
+      gl.uniform3f(program.u_weights, cum[0], cum[1], cum[2]);
+      gl.uniform2f(program.u_wind_min, -1, -1);
+      gl.uniform2f(program.u_wind_max, 1, 1);
+      gl.uniform2f(program.u_wind_scale, ...wind.scale);
+      gl.uniform2f(program.u_wind_offset, ...wind.offset);
+      gl.drawArrays(gl.POINTS, 0, this._numParticles);
+      gl.disable(gl.BLEND);
+    }
+    updateParticles() {
+      const gl = this.gl;
+      const wind = this.windData;
+      bindFramebuffer(gl, this.framebuffer, this.particleStateTexture1);
+      gl.viewport(0, 0, this.particleStateResolution, this.particleStateResolution);
+      const program = this.updateProgram;
+      gl.useProgram(program.program);
+      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      gl.uniform1i(program.u_wind, 0);
+      gl.uniform1i(program.u_particles, 1);
+      gl.uniform1f(program.u_rand_seed, this.rng());
+      gl.uniform2f(program.u_wind_res, wind.cols, wind.rows);
+      gl.uniform2f(program.u_wind_min, -1, -1);
+      gl.uniform2f(program.u_wind_max, 1, 1);
+      gl.uniform2f(program.u_wind_scale, ...wind.scale);
+      gl.uniform2f(program.u_wind_offset, ...wind.offset);
+      gl.uniform2f(program.u_speed, ...this.speed);
+      gl.uniform1f(program.u_particles_res, this.particleStateResolution);
+      gl.uniform2f(program.u_life, ...this.life);
+      gl.uniform1f(program.u_time, this.simTime);
+      gl.uniform1f(program.u_time_prev, this.simTimePrev);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      bindFramebuffer(gl, null);
+      const temp = this.particleStateTexture0;
+      this.particleStateTexture0 = this.particleStateTexture1;
+      this.particleStateTexture1 = temp;
+    }
+  }
+
   // src/ambient/idle/stillCache.ts
   var STILL_VERSION = 1;
   var DB_NAME = "clio-idle-stills";
@@ -2204,28 +2944,10 @@ void main() {
       pulseMin: theme.glow ? 0.1 : 0.25
     };
   }
-  function hairLook(theme, particles) {
-    const { colors, weights } = themeInks(theme, 4);
-    return {
-      background: theme.background,
-      colors,
-      weights,
-      widthCss: [1, 3],
-      antialias: true,
-      alpha: 0.22,
-      dotSpacingCss: 0,
-      dropRate: 0.0012,
-      dropRateBump: 0.002,
-      particles,
-      speed: 20,
-      trail: 9,
-      field: { scaleCss: 950, detail: 0.15, angleRange: 1.1 }
-    };
-  }
-  var PARTICLE_DENSITY = { streaks: STREAK_DEFAULTS.particles / (1440 * 900), hair: 7000 / (1440 * 900) };
+  var STREAK_DENSITY = STREAK_DEFAULTS.particles / (1440 * 900);
 
   // src/ambient/idle/windGl.ts
-  function createShader(gl, type, source) {
+  function createShader2(gl, type, source) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -2234,10 +2956,10 @@ void main() {
     }
     return shader;
   }
-  function createProgram(gl, vertexSource, fragmentSource) {
+  function createProgram2(gl, vertexSource, fragmentSource) {
     const program = gl.createProgram();
-    const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexSource);
-    const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+    const vertexShader = createShader2(gl, gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = createShader2(gl, gl.FRAGMENT_SHADER, fragmentSource);
     gl.attachShader(program, vertexShader);
     gl.attachShader(program, fragmentShader);
     gl.linkProgram(program);
@@ -2257,7 +2979,7 @@ void main() {
     }
     return wrapper;
   }
-  function createTexture(gl, filter, data, width, height) {
+  function createTexture2(gl, filter, data, width, height) {
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -2268,29 +2990,29 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, null);
     return texture;
   }
-  function bindTexture(gl, texture, unit) {
+  function bindTexture2(gl, texture, unit) {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
   }
-  function createBuffer(gl, data) {
+  function createBuffer2(gl, data) {
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return buffer;
   }
-  function bindAttribute(gl, buffer, attribute, numComponents) {
+  function bindAttribute2(gl, buffer, attribute, numComponents) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.enableVertexAttribArray(attribute);
     gl.vertexAttribPointer(attribute, numComponents, gl.FLOAT, false, 0, 0);
   }
-  function bindFramebuffer(gl, framebuffer, texture) {
+  function bindFramebuffer2(gl, framebuffer, texture) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     if (texture) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     }
   }
-  var decode = `vec2 decodePos(vec4 c) { return vec2(c.r / 255.0 + c.b, c.g / 255.0 + c.a); }`;
-  var drawVert = `precision highp float;
+  var decode2 = `vec2 decodePos(vec4 c) { return vec2(c.r / 255.0 + c.b, c.g / 255.0 + c.a); }`;
+  var drawVert2 = `precision highp float;
 
 attribute float a_index;
 
@@ -2320,7 +3042,7 @@ float hash11(float p) {
     p *= p + p;
     return fract(p);
 }
-${decode}
+${decode2}
 
 void main() {
     vec2 uv = vec2(fract(a_index / u_particles_res), floor(a_index / u_particles_res) / u_particles_res);
@@ -2350,7 +3072,7 @@ void main() {
     // Skipped particles are moved outside the clip volume (no discard in a vertex shader).
     gl_Position = mix(vec4(2.0 * pos.x - 1.0, 1.0 - 2.0 * pos.y, 0, 1), vec4(4.0, 4.0, 0.0, 1.0), skip);
 }`;
-  var drawFrag = `precision mediump float;
+  var drawFrag2 = `precision mediump float;
 
 uniform sampler2D u_wind;
 uniform vec2 u_wind_min;
@@ -2379,7 +3101,7 @@ void main() {
     float a = u_alpha_ink * (0.45 + 0.55 * clamp(speed_t * 1.4, 0.0, 1.0)) * cover * v_pulse;
     gl_FragColor = vec4(c * a, a); // premultiplied
 }`;
-  var quadVert2 = `precision highp float;
+  var quadVert3 = `precision highp float;
 
 attribute vec2 a_pos;
 
@@ -2389,7 +3111,7 @@ void main() {
     v_tex_pos = a_pos;
     gl_Position = vec4(1.0 - 2.0 * a_pos, 0, 1);
 }`;
-  var updateVert = `precision highp float;
+  var updateVert2 = `precision highp float;
 
 attribute vec2 a_pos;
 
@@ -2399,7 +3121,7 @@ void main() {
     v_tex_pos = a_pos;
     gl_Position = vec4(2.0 * a_pos - 1.0, 0, 1);
 }`;
-  var screenFrag = (byteTrails) => `#ifdef GL_FRAGMENT_PRECISION_HIGH
+  var screenFrag2 = (byteTrails) => `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -2416,7 +3138,7 @@ void main() {
     gl_FragColor = vec4(floor(255.0 * color * u_opacity) / 255.0);` : `// half-float trails: an exact fade, plus a tiny floor so faint values still reach zero
     gl_FragColor = u_opacity >= 1.0 ? color : max(color * u_opacity - 1.0 / 32768.0, 0.0);`}
 }`;
-  var presentFrag = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+  var presentFrag2 = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -2431,7 +3153,7 @@ void main() {
     vec4 c = texture2D(u_screen, 1.0 - v_tex_pos); // premultiplied
     gl_FragColor = vec4(u_bg * (1.0 - c.a) + min(c.rgb, vec3(1.0)), 1.0);
 }`;
-  var updateFrag = `precision highp float;
+  var updateFrag2 = `precision highp float;
 
 uniform highp sampler2D u_particles;
 uniform sampler2D u_wind;
@@ -2497,7 +3219,7 @@ void main() {
         fract(pos * 255.0),
         floor(pos * 255.0) / 255.0);
 }`;
-  var rescaleFrag = `precision highp float;
+  var rescaleFrag2 = `precision highp float;
 
 uniform highp sampler2D u_particles;
 uniform vec2 u_ratio;
@@ -2510,7 +3232,7 @@ void main() {
     pos = clamp(pos, 0.0, 0.9999);
     gl_FragColor = vec4(fract(pos * 255.0), floor(pos * 255.0) / 255.0);
 }`;
-  function trailFormat(gl, want) {
+  function trailFormat2(gl, want) {
     const byte = { type: gl.UNSIGNED_BYTE, byte: true };
     if (want !== "half")
       return byte;
@@ -2531,9 +3253,9 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, null);
     return ok ? { type: half.HALF_FLOAT_OES, byte: false } : byte;
   }
-  function createTrailTexture(gl, format, width, height) {
+  function createTrailTexture2(gl, format, width, height) {
     if (format.byte)
-      return createTexture(gl, gl.NEAREST, new Uint8Array(width * height * 4), width, height);
+      return createTexture2(gl, gl.NEAREST, new Uint8Array(width * height * 4), width, height);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -2590,20 +3312,20 @@ void main() {
       this.rng = rng;
       this.gl = gl;
       this.interpolate = options.interpolate ?? false;
-      this.format = trailFormat(gl, options.trails ?? "byte");
+      this.format = trailFormat2(gl, options.trails ?? "byte");
       this.byteTrails = this.format.byte;
-      this.drawProgram = createProgram(gl, drawVert, drawFrag);
-      this.screenProgram = createProgram(gl, quadVert2, screenFrag(this.format.byte));
-      this.presentProgram = createProgram(gl, quadVert2, presentFrag);
-      this.updateProgram = createProgram(gl, updateVert, updateFrag);
-      this.quadBuffer = createBuffer(gl, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
+      this.drawProgram = createProgram2(gl, drawVert2, drawFrag2);
+      this.screenProgram = createProgram2(gl, quadVert3, screenFrag2(this.format.byte));
+      this.presentProgram = createProgram2(gl, quadVert3, presentFrag2);
+      this.updateProgram = createProgram2(gl, updateVert2, updateFrag2);
+      this.quadBuffer = createBuffer2(gl, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]));
       this.framebuffer = gl.createFramebuffer();
       this.resize();
     }
     resize() {
       const gl = this.gl;
-      this.backgroundTexture = createTrailTexture(gl, this.format, gl.canvas.width, gl.canvas.height);
-      this.screenTexture = createTrailTexture(gl, this.format, gl.canvas.width, gl.canvas.height);
+      this.backgroundTexture = createTrailTexture2(gl, this.format, gl.canvas.width, gl.canvas.height);
+      this.screenTexture = createTrailTexture2(gl, this.format, gl.canvas.width, gl.canvas.height);
     }
     set numParticles(numParticles) {
       const gl = this.gl;
@@ -2613,14 +3335,14 @@ void main() {
       for (let i = 0;i < particleState.length; i++) {
         particleState[i] = Math.floor(this.rng() * 256);
       }
-      this.particleStateTexture0 = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
-      this.particleStateTexture1 = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
+      this.particleStateTexture0 = createTexture2(gl, gl.NEAREST, particleState, particleRes, particleRes);
+      this.particleStateTexture1 = createTexture2(gl, gl.NEAREST, particleState, particleRes, particleRes);
       if (this.interpolate)
-        this.particleStatePrev = createTexture(gl, gl.NEAREST, particleState, particleRes, particleRes);
+        this.particleStatePrev = createTexture2(gl, gl.NEAREST, particleState, particleRes, particleRes);
       const particleIndices = new Float32Array(this._numParticles);
       for (let i = 0;i < this._numParticles; i++)
         particleIndices[i] = i;
-      this.particleIndexBuffer = createBuffer(gl, particleIndices);
+      this.particleIndexBuffer = createBuffer2(gl, particleIndices);
     }
     get numParticles() {
       return this._numParticles;
@@ -2630,13 +3352,13 @@ void main() {
       const W = gl.canvas.width, H = gl.canvas.height;
       const old = this.backgroundTexture;
       const spare = this.screenTexture;
-      this.backgroundTexture = createTrailTexture(gl, this.format, W, H);
-      this.screenTexture = createTrailTexture(gl, this.format, W, H);
-      bindFramebuffer(gl, this.framebuffer, this.backgroundTexture);
+      this.backgroundTexture = createTrailTexture2(gl, this.format, W, H);
+      this.screenTexture = createTrailTexture2(gl, this.format, W, H);
+      bindFramebuffer2(gl, this.framebuffer, this.backgroundTexture);
       gl.viewport(0, H - oldHeight, oldWidth, oldHeight);
       gl.disable(gl.BLEND);
       this.drawTexture(old, 1);
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
       gl.deleteTexture(old);
       gl.deleteTexture(spare);
       if (this._numParticles > 0) {
@@ -2652,21 +3374,21 @@ void main() {
     }
     rescaleState(from, to, ratio) {
       const gl = this.gl;
-      this.rescaleProgram ??= createProgram(gl, updateVert, rescaleFrag);
+      this.rescaleProgram ??= createProgram2(gl, updateVert2, rescaleFrag2);
       const program = this.rescaleProgram;
-      bindFramebuffer(gl, this.framebuffer, to);
+      bindFramebuffer2(gl, this.framebuffer, to);
       gl.viewport(0, 0, this.particleStateResolution, this.particleStateResolution);
       gl.useProgram(program.program);
-      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
-      bindTexture(gl, from, 1);
+      bindAttribute2(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture2(gl, from, 1);
       gl.uniform1i(program.u_particles, 1);
       gl.uniform2f(program.u_ratio, ...ratio);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
     }
     presentLatest() {
       const gl = this.gl;
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       gl.disable(gl.BLEND);
       this.present(this.backgroundTexture);
@@ -2686,7 +3408,7 @@ void main() {
         if (this.windTexture)
           gl.deleteTexture(this.windTexture);
         this.windBytes = new Uint8Array(n * 4);
-        this.windTexture = createTexture(gl, gl.NEAREST, this.windBytes, windData.cols, windData.rows);
+        this.windTexture = createTexture2(gl, gl.NEAREST, this.windBytes, windData.cols, windData.rows);
       }
       const b = this.windBytes;
       for (let i = 0, k = 0;i < n; i++, k += 4) {
@@ -2704,22 +3426,22 @@ void main() {
         return;
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.STENCIL_TEST);
-      bindTexture(gl, this.windTexture, 0);
-      bindTexture(gl, this.particleStateTexture0, 1);
-      bindFramebuffer(gl, this.framebuffer, this.screenTexture);
+      bindTexture2(gl, this.windTexture, 0);
+      bindTexture2(gl, this.particleStateTexture0, 1);
+      bindFramebuffer2(gl, this.framebuffer, this.screenTexture);
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       this.drawTexture(this.backgroundTexture, this.fadeOpacity);
       const stepDt = this.frameDt / this.substeps;
       for (let k = 0;k < this.substeps; k++) {
         if (k > 0) {
-          bindFramebuffer(gl, this.framebuffer, this.screenTexture);
+          bindFramebuffer2(gl, this.framebuffer, this.screenTexture);
           gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
         }
         const t = this.time - this.frameDt + (k + 1) * stepDt;
         this.drawParticles(0, 1, t - stepDt, t);
         if (k < this.substeps - 1) {
           this.updateParticles();
-          bindTexture(gl, this.particleStateTexture0, 1);
+          bindTexture2(gl, this.particleStateTexture0, 1);
         }
       }
       this.finishFrame();
@@ -2729,8 +3451,8 @@ void main() {
       const gl = this.gl;
       if (!this.windTexture || !this.windData || !this.particleStatePrev)
         return;
-      bindTexture(gl, this.windTexture, 0);
-      bindTexture(gl, this.particleStateTexture0, 1);
+      bindTexture2(gl, this.windTexture, 0);
+      bindTexture2(gl, this.particleStateTexture0, 1);
       this.updateParticles();
       [this.particleStatePrev, this.particleStateTexture1] = [this.particleStateTexture1, this.particleStatePrev];
     }
@@ -2740,10 +3462,10 @@ void main() {
         return;
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.STENCIL_TEST);
-      bindTexture(gl, this.windTexture, 0);
-      bindTexture(gl, this.particleStateTexture0, 1);
-      bindTexture(gl, this.particleStatePrev, 3);
-      bindFramebuffer(gl, this.framebuffer, this.screenTexture);
+      bindTexture2(gl, this.windTexture, 0);
+      bindTexture2(gl, this.particleStateTexture0, 1);
+      bindTexture2(gl, this.particleStatePrev, 3);
+      bindFramebuffer2(gl, this.framebuffer, this.screenTexture);
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       this.drawTexture(this.backgroundTexture, fade);
       const n = Math.max(0, Math.floor(stamps));
@@ -2757,15 +3479,15 @@ void main() {
     clear() {
       const gl = this.gl;
       for (const t of [this.backgroundTexture, this.screenTexture]) {
-        bindFramebuffer(gl, this.framebuffer, t);
+        bindFramebuffer2(gl, this.framebuffer, t);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
     }
     finishFrame() {
       const gl = this.gl;
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
       gl.disable(gl.BLEND);
       this.present(this.screenTexture);
@@ -2778,8 +3500,8 @@ void main() {
       const program = this.screenProgram;
       gl.useProgram(program.program);
       gl.disable(gl.BLEND);
-      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
-      bindTexture(gl, texture, 2);
+      bindAttribute2(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture2(gl, texture, 2);
       gl.uniform1i(program.u_screen, 2);
       gl.uniform1f(program.u_opacity, opacity);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -2788,8 +3510,8 @@ void main() {
       const gl = this.gl;
       const program = this.presentProgram;
       gl.useProgram(program.program);
-      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
-      bindTexture(gl, texture, 2);
+      bindAttribute2(gl, this.quadBuffer, program.a_pos, 2);
+      bindTexture2(gl, texture, 2);
       gl.uniform1i(program.u_screen, 2);
       gl.uniform3f(program.u_bg, ...this.background);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -2801,7 +3523,7 @@ void main() {
       gl.useProgram(program.program);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      bindAttribute(gl, this.particleIndexBuffer, program.a_index, 1);
+      bindAttribute2(gl, this.particleIndexBuffer, program.a_index, 1);
       gl.uniform1i(program.u_wind, 0);
       gl.uniform1i(program.u_particles, 1);
       gl.uniform1i(program.u_particles_prev, interp ? 3 : 1);
@@ -2838,11 +3560,11 @@ void main() {
     updateParticles() {
       const gl = this.gl;
       const wind = this.windData;
-      bindFramebuffer(gl, this.framebuffer, this.particleStateTexture1);
+      bindFramebuffer2(gl, this.framebuffer, this.particleStateTexture1);
       gl.viewport(0, 0, this.particleStateResolution, this.particleStateResolution);
       const program = this.updateProgram;
       gl.useProgram(program.program);
-      bindAttribute(gl, this.quadBuffer, program.a_pos, 2);
+      bindAttribute2(gl, this.quadBuffer, program.a_pos, 2);
       gl.uniform1i(program.u_wind, 0);
       gl.uniform1i(program.u_particles, 1);
       gl.uniform1f(program.u_rand_seed, this.rng());
@@ -2855,7 +3577,7 @@ void main() {
       gl.uniform1f(program.u_drop_rate, this.dropRate);
       gl.uniform1f(program.u_drop_rate_bump, this.dropRateBump);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-      bindFramebuffer(gl, null);
+      bindFramebuffer2(gl, null);
       const temp = this.particleStateTexture0;
       this.particleStateTexture0 = this.particleStateTexture1;
       this.particleStateTexture1 = temp;
@@ -2863,6 +3585,10 @@ void main() {
   }
 
   // src/ambient/idle/layers.ts
+  var smoothstep = (x) => {
+    const c = Math.min(1, Math.max(0, x));
+    return c * c * (3 - 2 * c);
+  };
   var rgb01 = (hex) => {
     const [r, g, b] = parseHex(hex);
     return [r / 255, g / 255, b / 255];
@@ -2983,11 +3709,11 @@ void main() {
   var STAMP_SECONDS = 1 / 60;
   var EXTEND_DEBOUNCE_MS = 300;
   var particleCount = (extent, perPx) => Math.round(Math.min(40000, Math.max(1500, extent.width * extent.height * perPx)));
-  function createParticleLayer(ctx, style) {
+  function createStreaksLayer(ctx) {
     const ppc = ctx.devicePixelRatio * PARTICLE_RES;
     let extent = capToBuffer(sceneExtent(ctx.host, ctx.screen), ppc);
-    const count = particleCount(extent, PARTICLE_DENSITY[style]);
-    const lookOf = (theme) => style === "hair" ? hairLook(theme, count) : themeLook(theme, { ...STREAK_DEFAULTS, particles: count });
+    const count = particleCount(extent, STREAK_DENSITY);
+    const lookOf = (theme) => themeLook(theme, { ...STREAK_DEFAULTS, particles: count });
     let look = lookOf(ctx.theme);
     const drift = STREAK_DEFAULTS.drift;
     let field = createDriftField(ctx.seed, extent.width, extent.height, look.field);
@@ -3069,7 +3795,7 @@ void main() {
       ctx.stats.resizeMaxMs = Math.max(ctx.stats.resizeMaxMs, performance.now() - started);
     };
     return {
-      style,
+      style: "streaks",
       el,
       frame(t) {
         if (lost)
@@ -3144,7 +3870,177 @@ void main() {
         loseContext(gl);
         el.remove();
       },
-      info: () => ({ style, renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" })
+      info: () => ({ style: "streaks", renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" })
+    };
+  }
+  var domainOf = (extent) => ({ width: extent.width + 2 * HAIR_MARGIN, height: extent.height + 2 * HAIR_MARGIN });
+  var APPEAR_S = 3;
+  function createHairLayer(ctx) {
+    const ppc = ctx.devicePixelRatio * PARTICLE_RES;
+    let extent = capToBuffer(sceneExtent(ctx.host, ctx.screen), ppc);
+    const count = particleCount(domainOf(extent), HAIR_DENSITY);
+    let look = hairLook(ctx.theme, count);
+    let field = createHairField(ctx.seed, extent.width, extent.height, look.field, HAIR_MARGIN);
+    field.reset(0, look.drift);
+    const canvas = sizedCanvas(extent, ppc);
+    const gl = canvas.getContext("webgl", GL_ATTRIBUTES);
+    if (!gl)
+      return null;
+    let wind;
+    try {
+      wind = new HairGL(gl, createRng(deriveSeed(ctx.seed, 75)), { trails: "half" });
+    } catch {
+      loseContext(gl);
+      return null;
+    }
+    const applyLook = (l) => {
+      wind.background = rgb01(l.background);
+      wind.colors = l.colors.map(rgb01);
+      wind.weights = l.weights;
+      wind.pointSize = [Math.max(1, l.widthCss[0] * ppc), Math.max(1, l.widthCss[1] * ppc)];
+      wind.antialias = l.antialias;
+      wind.particleAlpha = l.alpha;
+      wind.life = l.life;
+      wind.lifeFade = [l.fadeIn, l.fadeOut];
+    };
+    wind.numParticles = look.particles;
+    wind.clear();
+    applyLook(look);
+    const el = layerElement();
+    el.appendChild(canvas);
+    let lost = false;
+    let disposed = false;
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      lost = true;
+      if (!disposed)
+        ctx.onLost();
+    });
+    const upload = () => {
+      const domain = domainOf(extent);
+      wind.margin = [HAIR_MARGIN / domain.width, HAIR_MARGIN / domain.height];
+      wind.setWind({
+        cols: field.cols,
+        rows: field.rows,
+        vx: field.vx,
+        vy: field.vy,
+        scale: [domain.width / CELL_CSS2 / field.cols, domain.height / CELL_CSS2 / field.rows],
+        offset: [1 / field.cols, 1 / field.rows]
+      });
+    };
+    const simDt = 1 / SIM_HZ;
+    let lastT = null;
+    let simT = 0;
+    let clearT = 0;
+    let simAcc = 0;
+    let stampAcc = 0;
+    let fadeAcc = 0;
+    let drawn = false;
+    let host = ctx.host;
+    let extendTimer = null;
+    field.update(0);
+    upload();
+    const extend = () => {
+      extendTimer = null;
+      if (lost || !outgrows(host, extent))
+        return;
+      const started = performance.now();
+      const old = { width: canvas.width, height: canvas.height };
+      const next = capToBuffer(sceneExtent(host, extent), ppc);
+      if (sameSize(next, extent))
+        return;
+      const oldDomain = domainOf(extent);
+      const nextField = createHairField(ctx.seed, next.width, next.height, look.field, HAIR_MARGIN);
+      nextField.reset(simT, look.drift);
+      nextField.update(simT);
+      setCanvasSize(canvas, next, ppc);
+      extent = next;
+      field = nextField;
+      upload();
+      wind.grow(old.width, old.height, [oldDomain.width / domainOf(next).width, oldDomain.height / domainOf(next).height]);
+      ctx.stats.extends++;
+      ctx.stats.resizeMaxMs = Math.max(ctx.stats.resizeMaxMs, performance.now() - started);
+    };
+    return {
+      style: "hair",
+      el,
+      frame(t) {
+        if (lost)
+          return;
+        const dt = lastT === null ? 0 : Math.min(0.25, Math.max(0, t - lastT));
+        lastT = t;
+        if (dt <= 0 && drawn)
+          return;
+        simAcc += dt;
+        let stepped = false;
+        for (let i = 0;i < 4 && simAcc >= simDt; i++) {
+          simAcc -= simDt;
+          simT += simDt;
+          field.update(simT);
+          upload();
+          const domain = domainOf(extent);
+          wind.speed = [look.speed * simDt / domain.width, look.speed * simDt / domain.height];
+          wind.simulate(simT);
+          stepped = true;
+        }
+        if (simAcc >= simDt)
+          simAcc = 0;
+        let fade = 1;
+        if (wind.byteTrails) {
+          fadeAcc += dt;
+          if (stepped) {
+            fade = Math.pow(0.02, fadeAcc / Math.max(0.1, look.trail));
+            fadeAcc = 0;
+          }
+        } else {
+          fade = Math.pow(0.02, dt / Math.max(0.1, look.trail));
+        }
+        stampAcc += dt;
+        const stamps = Math.min(8, Math.floor(stampAcc / STAMP_SECONDS));
+        stampAcc -= stamps * STAMP_SECONDS;
+        if (stamps === 0 && fade === 1 && drawn)
+          return;
+        if (!drawn && stamps === 0) {
+          wind.presentLatest();
+          drawn = true;
+          return;
+        }
+        const alphaTo = simAcc / simDt;
+        const alphaFrom = stepped ? 0 : Math.max(0, alphaTo - dt / simDt);
+        wind.appear = smoothstep((simT - clearT) / APPEAR_S);
+        wind.frame(fade, stamps, alphaFrom, alphaTo, simT - simDt * (1 - alphaFrom), simT - simDt * (1 - alphaTo));
+        drawn = true;
+      },
+      still() {
+        lastT = null;
+      },
+      ready: () => drawn,
+      finished: () => false,
+      resize(next) {
+        host = next;
+        if (extendTimer !== null)
+          clearTimeout(extendTimer);
+        extendTimer = outgrows(host, extent) ? setTimeout(extend, EXTEND_DEBOUNCE_MS) : null;
+      },
+      setTheme(theme) {
+        if (lost)
+          return false;
+        look = hairLook(theme, count);
+        applyLook(look);
+        wind.clear();
+        clearT = simT;
+        wind.presentLatest();
+        return true;
+      },
+      dispose() {
+        disposed = true;
+        if (extendTimer !== null)
+          clearTimeout(extendTimer);
+        wind.dispose();
+        loseContext(gl);
+        el.remove();
+      },
+      info: () => ({ style: "hair", renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" })
     };
   }
   var STILL_REPLACE_DEBOUNCE_MS = 500;
@@ -3298,15 +4194,15 @@ void main() {
   var EASE_OUT_MS = 4000;
   var EASE_IN_MS = 1500;
   var UNFOCUSED_SETTLE_MS = 30000;
-  var smoothstep = (x) => {
+  var smoothstep2 = (x) => {
     const c = Math.min(1, Math.max(0, x));
     return c * c * (3 - 2 * c);
   };
   function artSpeed(sinceWake, from, settle) {
-    const easeIn = from + (1 - from) * smoothstep(sinceWake / (EASE_IN_MS / 1000));
+    const easeIn = from + (1 - from) * smoothstep2(sinceWake / (EASE_IN_MS / 1000));
     if (!Number.isFinite(settle))
       return easeIn;
-    const easeOut = 1 - smoothstep((sinceWake - settle) / (EASE_OUT_MS / 1000));
+    const easeOut = 1 - smoothstep2((sinceWake - settle) / (EASE_OUT_MS / 1000));
     return Math.min(easeIn, easeOut);
   }
   function intervalStats(values) {
@@ -3380,8 +4276,10 @@ void main() {
       let layer = null;
       if (style === "contours")
         layer = createContoursLayer(ctx);
-      else if (style === "streaks" || style === "hair")
-        layer = createParticleLayer(ctx, style);
+      else if (style === "streaks")
+        layer = createStreaksLayer(ctx);
+      else if (style === "hair")
+        layer = createHairLayer(ctx);
       if (!layer && style !== "dense") {
         webglFailed = true;
         fallback = "webgl unavailable: dense-flow still";

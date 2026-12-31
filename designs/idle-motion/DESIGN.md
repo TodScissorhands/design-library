@@ -27,7 +27,9 @@ Fifteen generative styles in ten metal colours, for an idle or empty screen.
 | ![](images/hair-copper.jpg) | ![](images/dense-silver.jpg) |
 | Long, soft strands on a broad current | A still of fine streamlines. Also shown without WebGL and under reduced motion |
 
-Streaks and Hair share one renderer (`windGl.ts`) and one field (`field.ts`). Their looks are the two functions in `streaks.ts`.
+Streaks and Hair are both particles with fading trails, each with its own look, field and renderer: `streaks.ts`, `field.ts` and `windGl.ts`; `hair.ts`, `hairField.ts` and `hairGl.ts`.
+
+Hair was changed on 31 December 2026, because new hairs popped up as bright dots and the current pushed hairs together into one bright line. Hairs now fade in while they move and fade out before they go. The current is the curl of a potential, so hairs stay evenly spread, and it is placed so that the left side sags in broad curves.
 
 ## Metal art
 

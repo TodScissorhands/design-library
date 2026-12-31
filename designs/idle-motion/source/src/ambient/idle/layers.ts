@@ -15,9 +15,12 @@ import { createDenseFlowEngine } from "../engines/denseFlow";
 import { createContourField, type ContourColours, type ContourField } from "./contourField";
 import { CELL_CSS, createDriftField } from "./field";
 import { capToBuffer, outgrows, sameSize, sceneExtent, type Size } from "./frame";
+import { HAIR_DENSITY, HAIR_MARGIN, hairLook } from "./hair";
+import { createHairField } from "./hairField";
+import { HairGL } from "./hairGl";
 import type { IdleStyle } from "./options";
 import { decodeStill, loadStill, saveStill, stillKey } from "./stillCache";
-import { hairLook, PARTICLE_DENSITY, STREAK_DEFAULTS, themeLook, type StreamLook } from "./streaks";
+import { STREAK_DEFAULTS, STREAK_DENSITY, themeLook, type StreamLook } from "./streaks";
 import { WindGL } from "./windGl";
 
 export interface LayerContext {
@@ -74,6 +77,11 @@ export interface Layer {
   dispose(): void;
   info(): Record<string, unknown>;
 }
+
+const smoothstep = (x: number) => {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+};
 
 const rgb01 = (hex: string): [number, number, number] => {
   const [r, g, b] = parseHex(hex);
@@ -191,7 +199,7 @@ export function createContoursLayer(ctx: LayerContext): Layer | null {
   };
 }
 
-// ---- Particles: Streaks and Hair ------------------------------------------------------------
+// ---- Streaks --------------------------------------------------------------------------------
 
 /** Particle buffers at half the device resolution (the lab default), scaled by CSS. */
 const PARTICLE_RES = 0.5;
@@ -204,12 +212,12 @@ const EXTEND_DEBOUNCE_MS = 300;
 
 const particleCount = (extent: Size, perPx: number) => Math.round(Math.min(40000, Math.max(1500, extent.width * extent.height * perPx)));
 
-/** Streaks or Hair (WebGL only); null when WebGL is unavailable. */
-export function createParticleLayer(ctx: LayerContext, style: "streaks" | "hair"): Layer | null {
+/** Streaks (WebGL only); null when WebGL is unavailable. */
+export function createStreaksLayer(ctx: LayerContext): Layer | null {
   const ppc = ctx.devicePixelRatio * PARTICLE_RES;
   let extent = capToBuffer(sceneExtent(ctx.host, ctx.screen), ppc);
-  const count = particleCount(extent, PARTICLE_DENSITY[style]);
-  const lookOf = (theme: AmbientTheme): StreamLook => (style === "hair" ? hairLook(theme, count) : themeLook(theme, { ...STREAK_DEFAULTS, particles: count }));
+  const count = particleCount(extent, STREAK_DENSITY);
+  const lookOf = (theme: AmbientTheme): StreamLook => themeLook(theme, { ...STREAK_DEFAULTS, particles: count });
   let look = lookOf(ctx.theme);
   const drift = STREAK_DEFAULTS.drift;
   let field = createDriftField(ctx.seed, extent.width, extent.height, look.field);
@@ -284,7 +292,7 @@ export function createParticleLayer(ctx: LayerContext, style: "streaks" | "hair"
   };
 
   return {
-    style,
+    style: "streaks",
     el,
     frame(t) {
       if (lost) return;
@@ -350,7 +358,169 @@ export function createParticleLayer(ctx: LayerContext, style: "streaks" | "hair"
       loseContext(gl);
       el.remove();
     },
-    info: () => ({ style, renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" }),
+    info: () => ({ style: "streaks", renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" }),
+  };
+}
+
+// ---- Hair -----------------------------------------------------------------------------------
+
+/** Where strands live: the scene and the margin around it. */
+const domainOf = (extent: Size): Size => ({ width: extent.width + 2 * HAIR_MARGIN, height: extent.height + 2 * HAIR_MARGIN });
+/** Seconds over which the strands appear on an empty canvas (the first show, a new colour). */
+const APPEAR_S = 3;
+
+/** Hair (WebGL only); null when WebGL is unavailable. */
+export function createHairLayer(ctx: LayerContext): Layer | null {
+  const ppc = ctx.devicePixelRatio * PARTICLE_RES;
+  let extent = capToBuffer(sceneExtent(ctx.host, ctx.screen), ppc);
+  const count = particleCount(domainOf(extent), HAIR_DENSITY);
+  let look = hairLook(ctx.theme, count);
+  let field = createHairField(ctx.seed, extent.width, extent.height, look.field, HAIR_MARGIN);
+  field.reset(0, look.drift);
+  const canvas = sizedCanvas(extent, ppc);
+  const gl = canvas.getContext("webgl", GL_ATTRIBUTES);
+  if (!gl) return null;
+  let wind: HairGL;
+  try {
+    wind = new HairGL(gl, createRng(deriveSeed(ctx.seed, 75)), { trails: "half" });
+  } catch {
+    loseContext(gl);
+    return null;
+  }
+  const applyLook = (l: typeof look) => {
+    wind.background = rgb01(l.background);
+    wind.colors = l.colors.map(rgb01);
+    wind.weights = l.weights;
+    wind.pointSize = [Math.max(1, l.widthCss[0] * ppc), Math.max(1, l.widthCss[1] * ppc)];
+    wind.antialias = l.antialias;
+    wind.particleAlpha = l.alpha;
+    wind.life = l.life;
+    wind.lifeFade = [l.fadeIn, l.fadeOut];
+  };
+  wind.numParticles = look.particles;
+  wind.clear();
+  applyLook(look);
+  const el = layerElement();
+  el.appendChild(canvas);
+  let lost = false;
+  let disposed = false;
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; if (!disposed) ctx.onLost(); });
+
+  const upload = () => {
+    const domain = domainOf(extent);
+    wind.margin = [HAIR_MARGIN / domain.width, HAIR_MARGIN / domain.height];
+    wind.setWind({
+      cols: field.cols, rows: field.rows, vx: field.vx, vy: field.vy,
+      scale: [domain.width / CELL_CSS / field.cols, domain.height / CELL_CSS / field.rows],
+      offset: [1 / field.cols, 1 / field.rows],
+    });
+  };
+  const simDt = 1 / SIM_HZ;
+  let lastT: number | null = null;
+  let simT = 0; // art time of the current particle state
+  let clearT = 0; // art time when the canvas was last empty
+  let simAcc = 0; // art time since the current state (interpolation factor × simDt)
+  let stampAcc = 0;
+  let fadeAcc = 0; // 8-bit trails fade at the simulation rate
+  let drawn = false;
+  let host = ctx.host;
+  let extendTimer: ReturnType<typeof setTimeout> | null = null;
+  field.update(0);
+  upload();
+
+  const extend = () => {
+    extendTimer = null;
+    if (lost || !outgrows(host, extent)) return;
+    const started = performance.now();
+    const old = { width: canvas.width, height: canvas.height };
+    const next = capToBuffer(sceneExtent(host, extent), ppc);
+    if (sameSize(next, extent)) return;
+    const oldDomain = domainOf(extent);
+    // Node values depend only on scene position: the larger field repeats the old one where they overlap.
+    const nextField = createHairField(ctx.seed, next.width, next.height, look.field, HAIR_MARGIN);
+    nextField.reset(simT, look.drift);
+    nextField.update(simT);
+    setCanvasSize(canvas, next, ppc);
+    extent = next;
+    field = nextField;
+    upload();
+    wind.grow(old.width, old.height, [oldDomain.width / domainOf(next).width, oldDomain.height / domainOf(next).height]);
+    ctx.stats.extends++;
+    ctx.stats.resizeMaxMs = Math.max(ctx.stats.resizeMaxMs, performance.now() - started);
+  };
+
+  return {
+    style: "hair",
+    el,
+    frame(t) {
+      if (lost) return;
+      const dt = lastT === null ? 0 : Math.min(0.25, Math.max(0, t - lastT));
+      lastT = t;
+      if (dt <= 0 && drawn) return; // art time stood still (settled): nothing changes
+      // Heavy work at the simulation rate: field and particle steps.
+      simAcc += dt;
+      let stepped = false;
+      for (let i = 0; i < 4 && simAcc >= simDt; i++) {
+        simAcc -= simDt;
+        simT += simDt;
+        field.update(simT);
+        upload();
+        const domain = domainOf(extent);
+        wind.speed = [(look.speed * simDt) / domain.width, (look.speed * simDt) / domain.height];
+        wind.simulate(simT);
+        stepped = true;
+      }
+      if (simAcc >= simDt) simAcc = 0; // fell far behind: drop the backlog instead of catching up
+      // Every frame: fade by this frame's time and stamp at interpolated positions.
+      let fade = 1;
+      if (wind.byteTrails) {
+        fadeAcc += dt;
+        if (stepped) { fade = Math.pow(0.02, fadeAcc / Math.max(0.1, look.trail)); fadeAcc = 0; }
+      } else {
+        fade = Math.pow(0.02, dt / Math.max(0.1, look.trail));
+      }
+      stampAcc += dt;
+      const stamps = Math.min(8, Math.floor(stampAcc / STAMP_SECONDS));
+      stampAcc -= stamps * STAMP_SECONDS;
+      if (stamps === 0 && fade === 1 && drawn) return;
+      if (!drawn && stamps === 0) { wind.presentLatest(); drawn = true; return; } // first frame: the background
+      const alphaTo = simAcc / simDt;
+      const alphaFrom = stepped ? 0 : Math.max(0, alphaTo - dt / simDt);
+      wind.appear = smoothstep((simT - clearT) / APPEAR_S);
+      // The time drawn: between the previous and the current state, like the positions.
+      wind.frame(fade, stamps, alphaFrom, alphaTo, simT - simDt * (1 - alphaFrom), simT - simDt * (1 - alphaTo));
+      drawn = true;
+    },
+    still() {
+      // Paused: the trails hold as they are; no catch-up step on resume.
+      lastT = null;
+    },
+    ready: () => drawn,
+    finished: () => false,
+    resize(next) {
+      host = next;
+      if (extendTimer !== null) clearTimeout(extendTimer);
+      extendTimer = outgrows(host, extent) ? setTimeout(extend, EXTEND_DEBOUNCE_MS) : null;
+    },
+    setTheme(theme) {
+      if (lost) return false;
+      look = hairLook(theme, count);
+      applyLook(look);
+      // Old-colour trails would linger for seconds over the new ground: clear them, so the
+      // new colours show at once and the same particles draw fresh trails from where they are.
+      wind.clear();
+      clearT = simT;
+      wind.presentLatest();
+      return true;
+    },
+    dispose() {
+      disposed = true;
+      if (extendTimer !== null) clearTimeout(extendTimer);
+      wind.dispose();
+      loseContext(gl);
+      el.remove();
+    },
+    info: () => ({ style: "hair", renderer: "webgl", lost, extent: `${extent.width}x${extent.height}`, buffer: `${canvas.width}x${canvas.height}`, particles: wind.numParticles, trails: wind.byteTrails ? "8-bit" : "half-float" }),
   };
 }
 
