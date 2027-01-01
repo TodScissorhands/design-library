@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metal wall reliefs</title>
+<meta name="claude:search" content="Mantle and Hollow: two enormous metal reliefs on a wall, each cut off by the edge of the picture. The grooves stay still while a low light drifts across them. Change the metal, move the light by hand, or view one full screen. Generative WebGL art for an idle screen.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#18202a;--ink:#d6dee6;--mid:#8e9cab}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;color-scheme:dark;transition:background-color .4s}
+header,.cap{max-width:1440px;margin:auto;padding:22px 24px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:center;justify-content:space-between}
+h1{font-size:34px;line-height:1.05;font-weight:600;margin:0}
+h2{font-size:26px;line-height:1.1;font-weight:600;margin:0 0 8px}
+p{margin:0;max-width:64ch}p+p{margin-top:8px}
+.metals,.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;color:inherit;background:transparent;border:1px solid color-mix(in srgb,var(--mid) 55%,transparent);border-radius:3px;min-height:44px;padding:0 15px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.art{width:100%;height:min(88vh,62.5vw);min-height:300px;background:var(--bg)}
+.art canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity 1.2s}
+.art canvas.on{opacity:1}
+.art p{padding:24px}
+.cap{align-items:flex-start;padding-bottom:72px}
+.cap>div:first-child{flex:1 1 420px}
+label{display:flex;gap:12px;align-items:center;min-height:44px}
+input[type=range]{accent-color:var(--mid);width:190px;height:44px}
+footer{max-width:1440px;margin:auto;padding:0 24px 56px}
+@media(max-width:600px){header,.cap{padding-inline:16px}footer{padding-inline:16px}h1{font-size:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Metal wall reliefs</h1>
+  <div class="metals" id="metals" role="group" aria-label="Metal"></div>
+</header>
+<main id="main"></main>
+<footer><p>The metal never moves, only the light does. One pass of the light takes about two minutes, with no exact repeat. The slider moves it by hand. After three minutes with nobody at the keyboard the light comes to rest, and any movement wakes it.</p></footer>
+<script src="relief.js"></script>
+<script>
+{
+const TEXT = [
+  ["mantle", "Mantle", "Hair, turned into something heavy. Everything hangs from one point past the top right corner, and one fold is far bigger than the rest."],
+  ["hollow", "Hollow", "Openings inside openings, around a dark with no far side. Broad on the left, crowded where they leave on the right."],
+];
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const SPAN = 240;
+let metal = "steel"; try { const m = localStorage.getItem("relief-metal"); if (METALS[m]) metal = m; } catch {}
+const pieces = [];
+
+document.getElementById("metals").innerHTML = Object.keys(METALS).map(m => `<button id="metal-${m}" data-m="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("");
+document.getElementById("main").innerHTML = TEXT.map(([id, name, what]) => `
+  <section id="${id}">
+    <div class="art"><canvas role="img" aria-label="${name}: ${what}"></canvas></div>
+    <div class="cap"><div><h2>${name}</h2><p>${what}</p></div>
+      <div class="tools"><label for="light-${id}">Light <input id="light-${id}" type="range" min="0" max="${SPAN}" step="0.05"></label>
+      <button id="hold-${id}" class="hold"></button><button id="full-${id}" class="full">Full screen</button></div></div>
+  </section>`).join("");
+
+function applyMetal(m) {
+  metal = m; try { localStorage.setItem("relief-metal", m); } catch {}
+  const [light, mid, , dark] = METALS[m], st = document.documentElement.style;
+  // Silver's darkest stop is the lightest ground; graphite's is almost black. Both stay as the metal has them.
+  st.setProperty("--bg", dark); st.setProperty("--ink", light); st.setProperty("--mid", mid);
+  for (const b of document.querySelectorAll("[data-m]")) b.setAttribute("aria-pressed", b.dataset.m === m);
+  for (const p of pieces) if (p.art) p.art.setMetal(m);
+}
+
+for (const [id] of TEXT) {
+  const el = document.getElementById(id), canvas = el.querySelector("canvas"), box = el.querySelector(".art");
+  const range = el.querySelector("input"), hold = el.querySelector(".hold"), full = el.querySelector(".full");
+  const p = { art: null, held: still.matches, t: PIECES[id].still };
+  const label = () => { hold.textContent = p.held ? "Let it drift" : "Hold the light"; };
+  label(); range.value = p.t; if (still.matches) hold.hidden = true;
+  hold.onclick = () => { p.held = !p.held; label(); if (p.art) p.art.hold(p.held); };
+  range.oninput = () => { if (!p.art) return; p.held = true; label(); p.art.hold(true); p.art.seek(Math.floor(p.t / SPAN) * SPAN + +range.value); };
+  full.onclick = () => { const r = box.requestFullscreen || box.webkitRequestFullscreen; if (r) Promise.resolve(r.call(box)).catch(() => {}); };
+  if (!(box.requestFullscreen || box.webkitRequestFullscreen)) full.hidden = true;
+  pieces.push(p);
+  // Made when it first comes near. On this page the scene covers its frame; in an app, leave "screen" out.
+  const near = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting)) return;
+    near.disconnect();
+    try {
+      p.art = mountRelief(canvas, { piece: id, metal, screen: () => [Math.max(box.clientWidth, 720), box.clientHeight],
+        onFrame: t => { p.t = t; if (!p.held) range.value = t % SPAN; } });
+    } catch (e) { console.error(e); }
+    if (!p.art) { box.innerHTML = "<p>This browser can't draw the relief. It needs WebGL 2, with graphics acceleration turned on.</p>"; return; }
+    if (p.held) p.art.hold(true);
+    canvas.classList.add("on");
+  }, { rootMargin: "300px" });
+  near.observe(box);
+}
+for (const e of ["pointermove", "keydown", "wheel", "touchstart"]) addEventListener(e, () => pieces.forEach(p => p.art && !p.held && p.art.wake()), { passive: true });
+document.getElementById("metals").onclick = e => { const m = e.target.dataset.m; if (m) applyMetal(m); };
+applyMetal(metal);
+}
+</script>
+</body>
+</html>

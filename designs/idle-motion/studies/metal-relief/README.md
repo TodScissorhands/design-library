@@ -2,7 +2,7 @@
 
 1 January 2027. Three engraved metal forms, Mantle, Hollow and Bastion, each cut off by the window. The object is made once; only a low light moves over it. Open `index.html` in a browser.
 
-A study, not a finished style, and not in Clio. To become one it still needs:
+Mantle and Hollow were chosen and finished in [`../../reliefs`](../../reliefs/README.md). This folder keeps the first versions. As they stood, they still needed:
 
 - a speed test on a real graphics card (so far only software rendering has been used);
 - settling after three minutes, and the other rules in [DESIGN.md](../../DESIGN.md);
