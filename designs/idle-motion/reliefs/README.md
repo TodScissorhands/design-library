@@ -9,6 +9,8 @@ Finished from [the first study](../studies/metal-relief/README.md) on 1 January 
 
 `relief.js` is plain JavaScript with no dependencies. `mountRelief(canvas, { piece, metal, light })` starts one and returns `wake`, `setMetal`, `hold`, `seek` and `destroy`.
 
+- Hollow is brushed across each lip. Grooves that followed the rims looked like tree rings, and so like wood.
+- New shades on trial: `verdigris`, `blued`, `rust` and `tempered` (heat-tinted steel, straw in the light and blue in the shade).
 - `light: "sky"` follows the computer's clock: sun from left to right by day, moon by night. It is staged, not astronomy. The light glides in over seven seconds each time the art appears, from `lastSeen` or three hours earlier, then barely moves. Day length is that of 30 degrees north, and the moon is up every night, as bright as its real phase.
 - `light: "drift"`, the default, ignores the clock.
 - The scene is made once, at the size of the screen. Resizing a window only uncovers more of it, from the top-left corner.

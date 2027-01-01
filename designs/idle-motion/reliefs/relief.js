@@ -20,6 +20,11 @@ const METALS = {
   copper: ["#F4CDB6", "#D98B62", "#9C4F2E", "#3E1A0D"],
   steel: ["#D6DEE6", "#8E9CAB", "#4D5A68", "#18202A"],
   graphite: ["#D3D5D8", "#8A8E93", "#3A3E43", "#040507"],
+  // New shades, 1 January 2027: metals with a surface that time or heat has changed.
+  verdigris: ["#D3E0D6", "#82A396", "#3D5C55", "#111F1E"],
+  blued: ["#CBD5E6", "#7488AC", "#364663", "#0E1524"],
+  rust: ["#EBC7B2", "#AD664C", "#5F3026", "#1C0F0D"],
+  tempered: ["#EEDCB6", "#B08F86", "#504A68", "#131728"],
   silver: ["#FAFAFA", "#CDCDCE", "#8B8B8E", "#2F2F32"],
 };
 
@@ -70,7 +75,7 @@ vec2 flow(vec2 p){ float e=2.; vec2 g=vec2(psi(p+vec2(e,0))-psi(p-vec2(e,0)),psi
   },
   hollow: {
     centre: [720, 500],
-    seed: 23, strand: [1.1, 1.8], length: [140, 520], groove: 0.47, gain: 1.4,
+    seed: 23, strand: [0.8, 1.2], length: [140, 520], groove: 0.3, burnish: 0.7, gain: 1.4,
     light: t => ({
       az: -2.45 + 0.55 * Math.sin(t / 21 + 0.6), tan: 0.54 + 0.06 * Math.sin(t / 29),
       x: 740 + 380 * Math.sin(t / 25 + 1.1), y: 470 + 170 * Math.sin(t / 18 + 0.3), rx: 700, ry: 480, rot: -0.4,
@@ -103,7 +108,8 @@ float form(vec2 p,out float id){
 }
 vec2 flow(vec2 p){ float id; form(p,id); int i=int(min(id,4.)); float e=2.;
   vec2 g=vec2(ell(p+vec2(e,0),i)-ell(p-vec2(e,0),i),ell(p+vec2(0,e),i)-ell(p-vec2(0,e),i));
-  float a=(mod(id,2.)<.5?.10:-.16)+.12*noise(p/400.+id);
+  // Brushed across each lip, not along it: lines that follow the rims read as the rings of a tree.
+  float a=(mod(id,2.)<.5?1.25:1.05)+.12*noise(p/400.+id);
   return rot(a)*normalize(vec2(g.y,-g.x)+1e-6); }
 `,
   },
@@ -129,7 +135,7 @@ function skyLight(piece, date, s) {
   const high = Math.sin(Math.PI * along);
   const age = (((date.getTime() / 864e5 - 10962.76) / 29.530588) % 1 + 1) % 1, full = 0.5 - 0.5 * Math.cos(TAU * age);
   // One light at a time: each fades out completely before the other appears, and the sky's glow fills the gap.
-  const key = isDay ? (1.05 + 0.2 * high) * ease(0, 0.14, high) : (0.52 + 0.28 * full) * ease(0.02, 0.22, high);
+  const key = isDay ? (1.05 + 0.2 * high) * ease(0, 0.14, high) : (0.62 + 0.28 * full) * ease(0.02, 0.22, high);
   const fill = isDay ? 1.3 + 1.1 * high * high : 1.3 - 0.5 * ease(0, 0.4, high);
   const base = piece.light(0), side = (along - 0.5) * key;
   const [cx, cy] = piece.centre, wide = isDay ? 1 + 0.5 * high * high : 1 - 0.28 * ease(0, 0.4, high);
@@ -187,7 +193,7 @@ void main(){ vec2 d=1.4/vec2(textureSize(uIn,0)), c=gl_FragCoord.xy/vec2(texture
   o=s; }`;
 
 const LIGHT_F = `${HEAD}uniform sampler2D uForm,uStrand,uShade,uNext,uRamp; uniform vec2 uSize,uL,uPool,uPoolR;
-uniform vec2 uGlow; uniform float uKey,uFill,uGain,uMix,uTan,uPx,uGroove,uRot,uViewH; out vec4 o;
+uniform vec2 uGlow; uniform float uBurnish,uKey,uFill,uGain,uMix,uTan,uPx,uGroove,uRot,uViewH; out vec4 o;
 float grain(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uViewH-gl_FragCoord.y), p=px*uPx, uv=p/uSize;
@@ -198,9 +204,11 @@ void main(){
   float fill=max(dot(n,normalize(vec3(uGlow,.9))),0.);
   float c=cos(uRot),d=sin(uRot); vec2 q=p-uPool; q=vec2(c*q.x+d*q.y,-d*q.x+c*q.y)/uPoolR;
   float pool=exp(-pow(dot(q,q),1.25));
-  float tone=.9+.22*s.b, cut=.73+.27*s.a, deep=1.-.9*smoothstep(-430.,-900.,f.x);
+  float tone=mix(.9+.22*s.b,1.,uBurnish), cut=mix(.73+.27*s.a,1.,uBurnish), deep=1.-smoothstep(-430.,-840.,f.x);
   float satin=pow(max(dot(n,normalize(normalize(vec3(uL,uTan))+vec3(0.,0.,1.))),0.),14.);
-  float i=(.13*uFill*fill*sh.g*(.35+.65*pool)+uKey*.95*(.8*pow(key,1.5)+.5*satin*key)*sh.r*(.3+.7*sh.g)*pool)*tone*cut*deep*uGain;
+  // Burnished metal: darker where it turns away, brighter where it faces the light.
+  float face=.8*pow(key,1.5+.9*uBurnish)+(.5+.75*uBurnish)*satin*key;
+  float i=(.13*(1.-.45*uBurnish)*uFill*fill*sh.g*(.35+.65*pool)+uKey*.95*face*sh.r*(.3+.7*sh.g)*pool)*tone*cut*deep*uGain;
   i=.03+.9*(1.-exp(-1.5*i));
   o=vec4(texture(uRamp,vec2(i+(grain(px)-.5)/190.,.5)).rgb,1.); }`;
 
@@ -377,7 +385,7 @@ function createRelief(canvas, name, metal) {
     into(null, vw, vh); gl.useProgram(p.p);
     bind(p, 0, "uForm", tForm); bind(p, 1, "uStrand", tStrand); bind(p, 2, "uShade", keys[0].t); bind(p, 4, "uNext", keys[1].t); bind(p, 3, "uRamp", ramp);
     const glow = l.glow || [-ly, lx];
-    gl.uniform2f(p.u("uGlow"), glow[0], glow[1]); gl.uniform1f(p.u("uKey"), l.key ?? 1); gl.uniform1f(p.u("uFill"), l.fill ?? 1);
+    gl.uniform2f(p.u("uGlow"), glow[0], glow[1]); gl.uniform1f(p.u("uBurnish"), piece.burnish || 0); gl.uniform1f(p.u("uKey"), l.key ?? 1); gl.uniform1f(p.u("uFill"), l.fill ?? 1);
     gl.uniform1f(p.u("uGain"), piece.gain || 1); gl.uniform1f(p.u("uMix"), t / KEY - k);
     gl.uniform2f(p.u("uSize"), sw, sh); gl.uniform2f(p.u("uL"), lx, ly); gl.uniform1f(p.u("uTan"), l.tan); gl.uniform1f(p.u("uPx"), sw / W); gl.uniform1f(p.u("uViewH"), vh);
     gl.uniform2f(p.u("uPool"), l.x, l.y); gl.uniform2f(p.u("uPoolR"), l.rx, l.ry); gl.uniform1f(p.u("uRot"), l.rot); gl.uniform1f(p.u("uGroove"), piece.groove);

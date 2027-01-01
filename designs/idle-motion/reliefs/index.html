@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Mantle and Hollow: two enormous metal reliefs on a wall, each cut off by the edge of the picture. The grooves stay still while sunlight and moonlight cross them with the real time of day. Change the metal, scrub through a day, or view one full screen. Generative WebGL art for an idle screen.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
 <style>
-:root{--bg:#18202a;--ink:#d6dee6;--mid:#8e9cab}
+:root{--bg:#2c190b;--ink:#ebcfa8;--mid:#bd8a55}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;color-scheme:dark;transition:background-color .4s}
 header,.cap{max-width:1440px;margin:auto;padding:22px 24px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:center;justify-content:space-between}
@@ -46,14 +46,15 @@ footer{max-width:1440px;margin:auto;padding:0 24px 56px}
 {
 const TEXT = [
   ["mantle", "Mantle", "Hair, turned into something heavy. Everything hangs from one point past the top right corner, and one fold is far bigger than the rest."],
-  ["hollow", "Hollow", "Openings inside openings, around a dark with no far side. Broad on the left, crowded where they leave on the right."],
+  ["hollow", "Hollow", "Openings inside openings, around a dark with no far side. Broad on the left, crowded where they leave on the right. The metal is brushed across each rim."],
 ];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const SPAN = 240;
-let metal = "steel"; try { const m = localStorage.getItem("relief-metal"); if (METALS[m]) metal = m; } catch {}
+const SHOWN = { bronze: "Bronze", graphite: "Graphite", tempered: "Heat-tinted steel", blued: "Blued steel", verdigris: "Verdigris", rust: "Rust" };
+let metal = "bronze"; try { const m = localStorage.getItem("relief-metal"); if (SHOWN[m]) metal = m; } catch {}
 const pieces = [];
 
-document.getElementById("metals").innerHTML = Object.keys(METALS).map(m => `<button id="metal-${m}" data-m="${m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join("");
+document.getElementById("metals").innerHTML = Object.keys(SHOWN).map(m => `<button id="metal-${m}" data-m="${m}">${SHOWN[m]}</button>`).join("");
 document.getElementById("main").innerHTML = TEXT.map(([id, name, what]) => `
   <section id="${id}">
     <div class="art"><canvas role="img" aria-label="${name}: ${what}"></canvas></div>
@@ -65,7 +66,6 @@ document.getElementById("main").innerHTML = TEXT.map(([id, name, what]) => `
 function applyMetal(m) {
   metal = m; try { localStorage.setItem("relief-metal", m); } catch {}
   const [light, mid, , dark] = METALS[m], st = document.documentElement.style;
-  // Silver's darkest stop is the lightest ground; graphite's is almost black. Both stay as the metal has them.
   st.setProperty("--bg", dark); st.setProperty("--ink", light); st.setProperty("--mid", mid);
   for (const b of document.querySelectorAll("[data-m]")) b.setAttribute("aria-pressed", b.dataset.m === m);
   for (const p of pieces) if (p.art) p.art.setMetal(m);
