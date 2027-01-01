@@ -24,7 +24,6 @@ const METALS = {
   verdigris: ["#D3E0D6", "#82A396", "#3D5C55", "#111F1E"],
   blued: ["#CBD5E6", "#7488AC", "#364663", "#0E1524"],
   rust: ["#EBC7B2", "#AD664C", "#5F3026", "#1C0F0D"],
-  tempered: ["#EEDCB6", "#B08F86", "#504A68", "#131728"],
   silver: ["#FAFAFA", "#CDCDCE", "#8B8B8E", "#2F2F32"],
 };
 

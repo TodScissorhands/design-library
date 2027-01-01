@@ -50,7 +50,7 @@ const TEXT = [
 ];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const SPAN = 240;
-const SHOWN = { bronze: "Bronze", graphite: "Graphite", tempered: "Heat-tinted steel", blued: "Blued steel", verdigris: "Verdigris", rust: "Rust" };
+const SHOWN = { bronze: "Bronze", graphite: "Graphite", blued: "Blued steel", verdigris: "Verdigris", rust: "Rust" };
 let metal = "bronze"; try { const m = localStorage.getItem("relief-metal"); if (SHOWN[m]) metal = m; } catch {}
 const pieces = [];
 
