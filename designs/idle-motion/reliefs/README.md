@@ -7,11 +7,13 @@ Finished from [the first study](../studies/metal-relief/README.md) on 1 January 
 | Mantle | Heavy folds hanging from one point beyond the top right corner |
 | Hollow | Openings inside openings, around a dark with no far side |
 
-`relief.js` is plain JavaScript with no dependencies. `mountRelief(canvas, { piece, metal })` starts one and returns `wake`, `setMetal`, `hold`, `seek` and `destroy`.
+`relief.js` is plain JavaScript with no dependencies. `mountRelief(canvas, { piece, metal, light })` starts one and returns `wake`, `setMetal`, `hold`, `seek` and `destroy`.
 
+- `light: "sky"` follows the computer's clock: sun from left to right by day, moon by night. It is staged, not astronomy. The light glides in over seven seconds each time the art appears, from `lastSeen` or three hours earlier, then barely moves. Day length is that of 30 degrees north, and the moon is up every night, as bright as its real phase.
+- `light: "drift"`, the default, ignores the clock.
 - The scene is made once, at the size of the screen. Resizing a window only uncovers more of it, from the top-left corner.
 - 20 frames a second. Shadows are worked out four times a second and blended between.
-- It rests after three minutes, or 30 seconds without focus, and then draws nothing. A hidden page draws nothing.
+- It rests after three minutes, or 30 seconds without focus, and then draws nothing, apart from one frame a minute in `sky`. A hidden page draws nothing.
 - Under reduced motion it is a still picture.
 - It needs WebGL 2 with float render targets; `mountRelief` returns null without them.
 

@@ -35,6 +35,7 @@ mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 
 const PIECES = {
   mantle: {
+    centre: [680, 440],
     seed: 11, strand: [1.1, 1.8], length: [200, 700], groove: 0.47,
     light: t => ({
       az: -1.75 + 0.5 * Math.sin(t / 19), tan: 0.46 + 0.07 * Math.sin(t / 31 + 1),
@@ -56,10 +57,11 @@ float lay(float v){ v=ease(v); return 2.6*v+.56*sin(4.1*v+.4); }
 float ridge(float f){ float r=f*f*(3.-2.*f); r=mix(f,r,.3); float q=pow(r,.76); return pow(max(sin(3.14159*q),0.),1.5); }
 float form(vec2 p,out float id){ id=0.;
   float v=psi(p), w=spread(p.x), u=lay(v);
-  float wide=min(w/max((lay(v+.01)-lay(v-.01))/.02,.3),620.);
+  float wide=w/max((lay(v+.01)-lay(v-.01))/.02,.3); wide=min(wide,mix(620.,9000.,smoothstep(1.3,2.,v))); // the cap gives the great fold its hard lower edge
   float i=floor(u), h=.50*wide*ridge(u-i)*(.75+.4*hash(vec2(i,3.)));
   float u2=u*3.+.5*noise(vec2(u*1.3,p.x/500.)), part=smoothstep(-.1,.7,noise(vec2(u*1.1+9.,p.x/520.)));
   h+=.085*wide*ridge(fract(u2))*part;
+  h*=1.-smoothstep(1590.,1750.,p.x);                // past the pivot there is nothing to cast a shadow
   return h+90.*exp(-dot((p-vec2(360.,560.))/vec2(520.,380.),(p-vec2(360.,560.))/vec2(520.,380.)));
 }
 vec2 flow(vec2 p){ float e=2.; vec2 g=vec2(psi(p+vec2(e,0))-psi(p-vec2(e,0)),psi(p+vec2(0,e))-psi(p-vec2(0,e)));
@@ -67,6 +69,7 @@ vec2 flow(vec2 p){ float e=2.; vec2 g=vec2(psi(p+vec2(e,0))-psi(p-vec2(e,0)),psi
 `,
   },
   hollow: {
+    centre: [720, 500],
     seed: 23, strand: [1.1, 1.8], length: [140, 520], groove: 0.47, gain: 1.4,
     light: t => ({
       az: -2.45 + 0.55 * Math.sin(t / 21 + 0.6), tan: 0.54 + 0.06 * Math.sin(t / 29),
@@ -106,6 +109,38 @@ vec2 flow(vec2 p){ float id; form(p,id); int i=int(min(id,4.)); float e=2.;
   },
 };
 
+// ---- Daylight and moonlight ------------------------------------------------------------------
+
+/**
+ * The light at a real moment, staged rather than true. The sun crosses from left to right between
+ * sunrise and sunset, the moon between sunset and sunrise, and the hours are pushed apart: low and raking
+ * in the morning and evening, high, wide and bright at noon, one narrow patch at night. It needs only the
+ * clock: day length is that of 30 degrees north, and the moon is up every night, as bright as its phase.
+ * `s` is the slow drift, in seconds, that keeps the light alive once it has arrived.
+ */
+function skyLight(piece, date, s) {
+  const TAU = 2 * Math.PI, ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const year = date.getFullYear(), winter = Math.max(new Date(year, 0, 1).getTimezoneOffset(), new Date(year, 6, 1).getTimezoneOffset());
+  const h = date.getHours() + date.getMinutes() / 60 + (date.getSeconds() + date.getMilliseconds() / 1000) / 3600 - (winter - date.getTimezoneOffset()) / 60;
+  const day = (date - new Date(year, 0, 1)) / 864e5;
+  const tilt = -0.409 * Math.cos((TAU * (day + 10)) / 365.25), half = (Math.acos(-Math.tan(0.5236) * Math.tan(tilt)) * 12) / Math.PI;
+  const sun = (h - 12 + half) / (2 * half), isDay = sun >= 0 && sun <= 1;
+  const along = isDay ? sun : ((h - 12 - half + 24) % 24) / (24 - 2 * half); // 0 at rising, 1 at setting
+  const high = Math.sin(Math.PI * along);
+  const age = (((date.getTime() / 864e5 - 10962.76) / 29.530588) % 1 + 1) % 1, full = 0.5 - 0.5 * Math.cos(TAU * age);
+  // One light at a time: each fades out completely before the other appears, and the sky's glow fills the gap.
+  const key = isDay ? (1.05 + 0.2 * high) * ease(0, 0.14, high) : (0.52 + 0.28 * full) * ease(0.02, 0.22, high);
+  const fill = isDay ? 1.3 + 1.1 * high * high : 1.3 - 0.5 * ease(0, 0.4, high);
+  const base = piece.light(0), side = (along - 0.5) * key;
+  const [cx, cy] = piece.centre, wide = isDay ? 1 + 0.5 * high * high : 1 - 0.28 * ease(0, 0.4, high);
+  return {
+    az: Math.PI + 0.25 + (Math.PI - 0.85) * along + 0.09 * Math.sin(s / 19),
+    tan: 0.34 + (isDay ? 0.3 : 0.16) * high * high + 0.03 * Math.sin(s / 27 + 1),
+    x: cx + 420 * side + 170 * Math.sin(s / 23 + 0.4), y: cy + 110 * Math.sin(s / 17 + 2),
+    rx: base.rx * wide, ry: base.ry * wide, rot: base.rot, key, fill, glow: [-0.45, -0.89],
+  };
+}
+
 // ---- Shaders --------------------------------------------------------------------------------
 
 // The form reaches past the window on every side, so what lies outside still casts its shadow in.
@@ -139,8 +174,10 @@ void main(){ vec2 p=gl_FragCoord.xy*uCell; float h=texture(uForm,AT(p)).r+1.5; f
  
   for(int i=0;i<84;i++){
     float q=textureLod(uForm,AT(p+uL*t),clamp(log2(t/120.),0.,1.)).r;
-    occ=max(occ,(q-h-t*uTan)/(3.+t*.12)+.5); t=t*1.03+1.6; }
-  float wide=textureLod(uForm,AT(p),6.).r, mid=textureLod(uForm,AT(p),4.5).r;
+    occ=max(occ,((q-h-t*uTan)/(3.+t*.12)+.5)*(1.-smoothstep(560.,900.,t))); t=t*1.037+1.6; }
+  float wide=0., mid=0.;                            // several taps, or the coarse levels show their grid
+  for(int i=0;i<8;i++){ vec2 e=vec2(cos(float(i)*.7854),sin(float(i)*.7854));
+    wide+=.125*textureLod(uForm,AT(p+52.*e),5.).r; mid+=.125*textureLod(uForm,AT(p+19.*e),3.5).r; }
   float ao=clamp(1.-max(wide-h,0.)/210.-max(mid-h,0.)/130.,0.,1.);
   o=vec4(1.-smoothstep(0.,1.,occ),ao,0.,1.); }`;
 
@@ -150,7 +187,7 @@ void main(){ vec2 d=1.4/vec2(textureSize(uIn,0)), c=gl_FragCoord.xy/vec2(texture
   o=s; }`;
 
 const LIGHT_F = `${HEAD}uniform sampler2D uForm,uStrand,uShade,uNext,uRamp; uniform vec2 uSize,uL,uPool,uPoolR;
-uniform float uGain,uMix,uTan,uPx,uGroove,uRot,uViewH; out vec4 o;
+uniform vec2 uGlow; uniform float uKey,uFill,uGain,uMix,uTan,uPx,uGroove,uRot,uViewH; out vec4 o;
 float grain(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 void main(){
   vec2 px=vec2(gl_FragCoord.x,uViewH-gl_FragCoord.y), p=px*uPx, uv=p/uSize;
@@ -158,12 +195,12 @@ void main(){
   vec2 g=clamp(f.yz,-2.5,2.5)-uGroove*(s.rg*2.-1.);
   vec3 n=normalize(vec3(-g,1.));
   float key=max(dot(n,normalize(vec3(uL,uTan))),0.);
-  float fill=max(dot(n,normalize(vec3(-uL.y,uL.x,.9))),0.);
+  float fill=max(dot(n,normalize(vec3(uGlow,.9))),0.);
   float c=cos(uRot),d=sin(uRot); vec2 q=p-uPool; q=vec2(c*q.x+d*q.y,-d*q.x+c*q.y)/uPoolR;
   float pool=exp(-pow(dot(q,q),1.25));
   float tone=.9+.22*s.b, cut=.73+.27*s.a, deep=1.-.9*smoothstep(-430.,-900.,f.x);
   float satin=pow(max(dot(n,normalize(normalize(vec3(uL,uTan))+vec3(0.,0.,1.))),0.),14.);
-  float i=(.13*fill*sh.g*(.35+.65*pool)+.95*(.8*pow(key,1.5)+.5*satin*key)*sh.r*(.3+.7*sh.g)*pool)*tone*cut*deep*uGain;
+  float i=(.13*uFill*fill*sh.g*(.35+.65*pool)+uKey*.95*(.8*pow(key,1.5)+.5*satin*key)*sh.r*(.3+.7*sh.g)*pool)*tone*cut*deep*uGain;
   i=.03+.9*(1.-exp(-1.5*i));
   o=vec4(texture(uRamp,vec2(i+(grain(px)-.5)/190.,.5)).rgb,1.); }`;
 
@@ -322,22 +359,25 @@ function createRelief(canvas, name, metal) {
   }
   /** Size of the window onto the scene, in device pixels. */
   function view(w, h) { vw = canvas.width = w; vh = canvas.height = h; }
-  function shade(key, k) {
+  function shade(key, k, lightAt) {
     if (key.k === k) return;
     key.k = k;
-    const l = piece.light(k * KEY), w = Math.ceil(sw / SHADE), h = Math.ceil(sh / SHADE), p = P.shadow;
+    const l = lightAt(k * KEY), w = Math.ceil(sw / SHADE), h = Math.ceil(sh / SHADE), p = P.shadow;
     into(tRough, w, h); gl.useProgram(p.p); bind(p, 0, "uForm", tForm);
     gl.uniform2f(p.u("uSize"), sw, sh); gl.uniform2f(p.u("uL"), Math.cos(l.az), Math.sin(l.az)); gl.uniform1f(p.u("uTan"), l.tan); gl.uniform1f(p.u("uCell"), sw / w); draw();
     into(key.t, w, h); gl.useProgram(P.soften.p); bind(P.soften, 0, "uIn", tRough); draw();
   }
-  /** One frame: the light where it stands at second t. */
-  function frame(t) {
+  /** One frame at second t. `lightAt` gives the light; `fresh` drops shadows kept from a light that has since jumped. */
+  function frame(t, lightAt, fresh) {
     const k = Math.floor(t / KEY);
+    if (fresh) keys[0].k = keys[1].k = NaN;
     if (keys[1].k === k) keys.reverse();
-    shade(keys[0], k); shade(keys[1], k + 1);
-    const l = piece.light(t), lx = Math.cos(l.az), ly = Math.sin(l.az), p = P.light;
+    shade(keys[0], k, lightAt); shade(keys[1], k + 1, lightAt);
+    const l = lightAt(t), lx = Math.cos(l.az), ly = Math.sin(l.az), p = P.light;
     into(null, vw, vh); gl.useProgram(p.p);
     bind(p, 0, "uForm", tForm); bind(p, 1, "uStrand", tStrand); bind(p, 2, "uShade", keys[0].t); bind(p, 4, "uNext", keys[1].t); bind(p, 3, "uRamp", ramp);
+    const glow = l.glow || [-ly, lx];
+    gl.uniform2f(p.u("uGlow"), glow[0], glow[1]); gl.uniform1f(p.u("uKey"), l.key ?? 1); gl.uniform1f(p.u("uFill"), l.fill ?? 1);
     gl.uniform1f(p.u("uGain"), piece.gain || 1); gl.uniform1f(p.u("uMix"), t / KEY - k);
     gl.uniform2f(p.u("uSize"), sw, sh); gl.uniform2f(p.u("uL"), lx, ly); gl.uniform1f(p.u("uTan"), l.tan); gl.uniform1f(p.u("uPx"), sw / W); gl.uniform1f(p.u("uViewH"), vh);
     gl.uniform2f(p.u("uPool"), l.x, l.y); gl.uniform2f(p.u("uPoolR"), l.rx, l.ry); gl.uniform1f(p.u("uRot"), l.rot); gl.uniform1f(p.u("uGroove"), piece.groove);
@@ -348,14 +388,31 @@ function createRelief(canvas, name, metal) {
 
 /**
  * Keeps one piece running: slow light, rest when nobody is there, a still under reduced motion.
+ * `light` is "drift", or "sky" for the sun and moon of the computer's clock. In "sky", the light glides in
+ * from `lastSeen` (a time in ms, by default three hours ago) each time the art appears.
  * `screen` is the size the scene covers, in CSS pixels. Returns null where it can't be drawn.
  */
 function mountRelief(canvas, options) {
   const { piece, settleMs = 180000, blurMs = 30000, fps = 20, screen: cover } = options;
-  let metal = options.metal || "steel", art = null, scale = 0, size = "", t = PIECES[piece].still, rate = 0, goal = 1;
+  let metal = options.metal || "steel", mode = options.light || "drift", clock = options.clock || (() => new Date()), lit = 0, seenAt = 0, gap = 0, from = 0, art = null, scale = 0, size = "", t = PIECES[piece].still, rate = 0, goal = 1;
   let raf = 0, last = 0, drawn = 0, dirty = true, shown = true, held = false, gone = false, idle = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+  // Arriving: the light runs from where it was last seen to where it belongs now, like a short timelapse.
+  const ARRIVE = 7000, HOUR = 36e5;
+  const moment = () => {
+    const p = gap ? Math.min(1, (performance.now() - from) / ARRIVE) : 1;
+    if (p === 1) { gap = 0; return clock(); }
+    return new Date(clock().getTime() - gap * (1 - p * p * p * (p * (6 * p - 15) + 10)));
+  };
+  const arrive = (ms = 3 * HOUR) => { if (reduced.matches || mode !== "sky") return; gap = Math.min(10 * HOUR, ms); from = performance.now(); next(); };
+  const lightAt = s => (mode === "sky" ? skyLight(PIECES[piece], moment(), s) : PIECES[piece].light(s));
+  const paint = () => {
+    const now = mode === "sky" ? moment().getTime() : 0, fresh = Math.abs(now - lit) > (rate > 0 ? 27e5 : 2e4);
+    if (rate > 0 || fresh) lit = now;
+    dirty = false; art.frame(t, lightAt, fresh); seenAt = Date.now();
+    if (options.onFrame) options.onFrame(t, now);
+  };
   const start = () => { art = createRelief(canvas, piece, metal); scale = 0; size = ""; return art; };
   if (!start()) return null;
 
@@ -370,40 +427,55 @@ function mountRelief(canvas, options) {
   function loop(now) {
     raf = 0;
     if (gone || !art || document.hidden || !shown) return;
-    if (now - drawn < 1000 / fps - 4 && !dirty) return next();
+    if (now - drawn < 1000 / (gap ? 30 : fps) - 4) return next();
     const real = last ? Math.min(1, (now - last) / 1000) : 0, dt = Math.min(0.1, real); last = drawn = now;
     const want = held || reduced.matches ? 0 : goal;
     // The light eases to rest over some seconds and sets off again a little faster.
     rate += Math.max(-real / 5, Math.min(real / 1.5, want - rate));
     if (held || reduced.matches) rate = 0;
-    if (rate > 0) { t += dt * rate; dirty = true; }
-    if (dirty) { dirty = false; art.frame(t); if (options.onFrame) options.onFrame(t); }
-    if (rate > 0 || want > 0) next(); else last = 0;            // at rest: nothing is drawn or scheduled
+    if (rate > 0) t += dt * rate;
+    if (rate > 0 || gap) dirty = true;
+    if (dirty) paint();
+    if (rate > 0 || want > 0 || gap) next(); else last = 0;            // at rest: nothing is drawn or scheduled
   }
   const next = () => { if (!raf && !gone) raf = requestAnimationFrame(loop); };
   const redraw = () => { dirty = true; next(); };
   const rest = ms => { clearTimeout(idle); idle = setTimeout(() => { goal = 0; }, ms); };
   const wake = () => { goal = 1; rest(document.hasFocus() ? settleMs : blurMs); next(); };
-  const onBlur = () => rest(blurMs), onShow = () => { last = 0; redraw(); };
+  const onBlur = () => rest(blurMs), onShow = () => {
+    last = 0;
+    if (!document.hidden && shown && seenAt && Date.now() - seenAt > HOUR / 4) arrive(Date.now() - seenAt);
+    redraw();
+  };
   const onLost = e => { e.preventDefault(); art = null; }, onBack = () => { if (start()) { fit(); redraw(); } };
 
-  const sizes = new ResizeObserver(() => { if (art) { fit(); if (!raf) { dirty = false; art.frame(t); } else dirty = true; } });
+  const sizes = new ResizeObserver(() => { if (art) { fit(); if (!raf) paint(); else dirty = true; } });
   const seen = new IntersectionObserver(es => { shown = es[es.length - 1].isIntersecting; if (shown) onShow(); });
   sizes.observe(canvas); seen.observe(canvas);
   addEventListener("blur", onBlur); addEventListener("focus", wake); document.addEventListener("visibilitychange", onShow);
   reduced.addEventListener("change", redraw);
   canvas.addEventListener("webglcontextlost", onLost); canvas.addEventListener("webglcontextrestored", onBack);
-  fit(); art.frame(t); wake();
+  if (mode === "sky") arrive(options.lastSeen ? Date.now() - options.lastSeen : undefined);
+  fit(); from = performance.now(); paint(); wake();
+  // At rest the sun still moves: one new frame a minute, each far too close to the last to notice.
+  const minute = setInterval(() => { if (mode === "sky" && !raf) redraw(); }, 60000);
 
   return {
     wake,
-    setMetal(m) { metal = m; if (art) { art.setMetal(m); dirty = false; art.frame(t); } },
+    setMetal(m) { metal = m; if (art) { art.setMetal(m); paint(); } },
+    /** "drift" or "sky". */
+    setLight(m) { mode = m; gap = 0; lit = -1; redraw(); },
+    /** Use another clock, a function that returns a Date. */
+    setClock(f) { clock = f || (() => new Date()); redraw(); },
+    /** Play the arrival again, from `ms` milliseconds ago. */
+    arrive,
+    redraw,
     /** Stop the light, or let it go again. */
     hold(on) { held = on; if (!on) wake(); },
     /** Put the light where it stands at second s. */
     seek(s) { t = s; redraw(); },
     destroy() {
-      gone = true; cancelAnimationFrame(raf); clearTimeout(idle); sizes.disconnect(); seen.disconnect();
+      gone = true; cancelAnimationFrame(raf); clearTimeout(idle); clearInterval(minute); sizes.disconnect(); seen.disconnect();
       removeEventListener("blur", onBlur); removeEventListener("focus", wake); document.removeEventListener("visibilitychange", onShow);
       reduced.removeEventListener("change", redraw);
       canvas.removeEventListener("webglcontextlost", onLost); canvas.removeEventListener("webglcontextrestored", onBack);

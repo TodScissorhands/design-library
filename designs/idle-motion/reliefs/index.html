@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metal wall reliefs</title>
-<meta name="claude:search" content="Mantle and Hollow: two enormous metal reliefs on a wall, each cut off by the edge of the picture. The grooves stay still while a low light drifts across them. Change the metal, move the light by hand, or view one full screen. Generative WebGL art for an idle screen.">
+<meta name="claude:search" content="Mantle and Hollow: two enormous metal reliefs on a wall, each cut off by the edge of the picture. The grooves stay still while sunlight and moonlight cross them with the real time of day. Change the metal, scrub through a day, or view one full screen. Generative WebGL art for an idle screen.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#18202a;--ink:#d6dee6;--mid:#8e9cab}
@@ -26,6 +26,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var
 .cap{align-items:flex-start;padding-bottom:72px}
 .cap>div:first-child{flex:1 1 420px}
 label{display:flex;gap:12px;align-items:center;min-height:44px}
+output{min-width:3.2em;font-variant-numeric:tabular-nums}
 input[type=range]{accent-color:var(--mid);width:190px;height:44px}
 footer{max-width:1440px;margin:auto;padding:0 24px 56px}
 @media(max-width:600px){header,.cap{padding-inline:16px}footer{padding-inline:16px}h1{font-size:32px}}
@@ -35,10 +36,11 @@ footer{max-width:1440px;margin:auto;padding:0 24px 56px}
 <body>
 <header>
   <h1>Metal wall reliefs</h1>
+  <div class="metals" role="group" aria-label="Light"><button id="mode-sky" data-l="sky">Day and night</button><button id="mode-drift" data-l="drift">Drifting light</button></div>
   <div class="metals" id="metals" role="group" aria-label="Metal"></div>
 </header>
 <main id="main"></main>
-<footer><p>The metal never moves, only the light does. One pass of the light takes about two minutes, with no exact repeat. The slider moves it by hand. After three minutes with nobody at the keyboard the light comes to rest, and any movement wakes it.</p></footer>
+<footer><p>Day and night follows your computer's clock: the sun crosses from left to right, then the moon does. The light runs in from three hours earlier each time a piece appears, and after that it barely moves. Drifting light is the earlier version, which ignores the clock. Both come to rest after three minutes with nobody at the keyboard.</p></footer>
 <script src="relief.js"></script>
 <script>
 {
@@ -56,8 +58,8 @@ document.getElementById("main").innerHTML = TEXT.map(([id, name, what]) => `
   <section id="${id}">
     <div class="art"><canvas role="img" aria-label="${name}: ${what}"></canvas></div>
     <div class="cap"><div><h2>${name}</h2><p>${what}</p></div>
-      <div class="tools"><label for="light-${id}">Light <input id="light-${id}" type="range" min="0" max="${SPAN}" step="0.05"></label>
-      <button id="hold-${id}" class="hold"></button><button id="full-${id}" class="full">Full screen</button></div></div>
+      <div class="tools"><label for="light-${id}"><output id="time-${id}"></output> <input id="light-${id}" type="range" min="0" max="24" step="0.02" aria-label="Move the light"></label>
+      <button id="hold-${id}" class="hold"></button><button id="now-${id}" class="now">Back to now</button><button id="full-${id}" class="full">Full screen</button></div></div>
   </section>`).join("");
 
 function applyMetal(m) {
@@ -69,14 +71,38 @@ function applyMetal(m) {
   for (const p of pieces) if (p.art) p.art.setMetal(m);
 }
 
+// Day and night share one clock. `hour` is the hour being previewed, or null for the real one.
+let mode = "sky", hour = null, playing = false, started = 0, begun = 0;
+const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const clock = () => {
+  if (playing) hour = (begun + (performance.now() - started) / 2000) % 24;   // a day in 48 seconds
+  return hour === null ? new Date() : new Date(midnight().getTime() + hour * 36e5);
+};
+const all = f => pieces.forEach(p => p.art && f(p.art, p));
+function labels() {
+  for (const p of pieces) {
+    const sky = mode === "sky";
+    p.hold.textContent = sky ? (playing ? "Stop" : "Play a day") : p.held ? "Let it drift" : "Hold the light";
+    p.now.hidden = !sky; p.out.hidden = !sky; p.range.max = sky ? 24 : SPAN; p.hold.hidden = !sky && still.matches;
+  }
+  for (const b of document.querySelectorAll("[data-l]")) b.setAttribute("aria-pressed", b.dataset.l === mode);
+}
 for (const [id] of TEXT) {
   const el = document.getElementById(id), canvas = el.querySelector("canvas"), box = el.querySelector(".art");
-  const range = el.querySelector("input"), hold = el.querySelector(".hold"), full = el.querySelector(".full");
-  const p = { art: null, held: still.matches, t: PIECES[id].still };
-  const label = () => { hold.textContent = p.held ? "Let it drift" : "Hold the light"; };
-  label(); range.value = p.t; if (still.matches) hold.hidden = true;
-  hold.onclick = () => { p.held = !p.held; label(); if (p.art) p.art.hold(p.held); };
-  range.oninput = () => { if (!p.art) return; p.held = true; label(); p.art.hold(true); p.art.seek(Math.floor(p.t / SPAN) * SPAN + +range.value); };
+  const range = el.querySelector("input"), hold = el.querySelector(".hold"), full = el.querySelector(".full"), now = el.querySelector(".now"), out = el.querySelector("output");
+  const p = { art: null, held: still.matches, t: PIECES[id].still, range, hold, now, out };
+  hold.onclick = () => {
+    if (mode === "sky") { if (playing) { clock(); playing = false; } else { const d = clock(); begun = d.getHours() + d.getMinutes() / 60; started = performance.now(); playing = true; } all(a => { a.wake(); a.redraw(); }); }
+    else { p.held = !p.held; if (p.art) p.art.hold(p.held); }
+    labels();
+  };
+  range.oninput = () => {
+    if (!p.art) return;
+    if (mode === "sky") { playing = false; hour = Math.min(23.99, +range.value); all(a => a.redraw()); }
+    else { p.held = true; p.art.hold(true); p.art.seek(Math.floor(p.t / SPAN) * SPAN + +range.value); }
+    labels();
+  };
+  now.onclick = () => { playing = false; hour = null; all(a => { a.arrive(); a.redraw(); }); labels(); };
   full.onclick = () => { const r = box.requestFullscreen || box.webkitRequestFullscreen; if (r) Promise.resolve(r.call(box)).catch(() => {}); };
   if (!(box.requestFullscreen || box.webkitRequestFullscreen)) full.hidden = true;
   pieces.push(p);
@@ -85,16 +111,27 @@ for (const [id] of TEXT) {
     if (!es.some(e => e.isIntersecting)) return;
     near.disconnect();
     try {
-      p.art = mountRelief(canvas, { piece: id, metal, screen: () => [Math.max(box.clientWidth, 720), box.clientHeight],
-        onFrame: t => { p.t = t; if (!p.held) range.value = t % SPAN; } });
+      p.art = mountRelief(canvas, { piece: id, metal, light: mode, clock, screen: () => [Math.max(box.clientWidth, 720), box.clientHeight],
+        onFrame: (t, ms) => {
+          p.t = t;
+          if (mode === "drift") { if (!p.held) range.value = t % SPAN; return; }
+          const d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+          if (document.activeElement !== range || playing || hour === null) range.value = h + m / 60;
+          out.value = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+          if (playing) setTimeout(() => p.art && p.art.redraw(), 50);
+        } });
     } catch (e) { console.error(e); }
     if (!p.art) { box.innerHTML = "<p>This browser can't draw the relief. It needs WebGL 2, with graphics acceleration turned on.</p>"; return; }
-    if (p.held) p.art.hold(true);
     canvas.classList.add("on");
-  }, { rootMargin: "300px" });
+  }, { rootMargin: "0px" });
   near.observe(box);
 }
-for (const e of ["pointermove", "keydown", "wheel", "touchstart"]) addEventListener(e, () => pieces.forEach(p => p.art && !p.held && p.art.wake()), { passive: true });
+labels();
+for (const b of document.querySelectorAll("[data-l]")) b.onclick = () => {
+  mode = b.dataset.l; playing = false; hour = null; labels();
+  all((a, p) => { a.hold(mode === "drift" && p.held); a.setLight(mode); if (mode === "sky") a.arrive(); });
+};
+for (const e of ["pointermove", "keydown", "wheel", "touchstart"]) addEventListener(e, () => pieces.forEach(p => p.art && !(mode === "drift" && p.held) && p.art.wake()), { passive: true });
 document.getElementById("metals").onclick = e => { const m = e.target.dataset.m; if (m) applyMetal(m); };
 applyMetal(metal);
 }
