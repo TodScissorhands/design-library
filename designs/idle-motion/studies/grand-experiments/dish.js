@@ -32,19 +32,20 @@ void main(){ vec2 P=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)*uPx;
   // The glass: one enormous ring, its far side out of sight.
   vec2 c=P-vec2(980.,760.); float r=length(c), edge=1010.-r, wall=smoothstep(0.,-16.,edge);
   vec2 a=A(P); float m=length(a), e=3.;
+  // At the heart of a spiral the mixture is undecided. It is drawn as an even middle tone, never as a hole.
+  float sure=smoothstep(.0,.7,m);
   vec2 gx=A(P+vec2(e,0))-A(P-vec2(e,0)),gy=A(P+vec2(0,e))-A(P-vec2(0,e));
-  float h=a.x; vec2 g=vec2(gx.x,gy.x)/(2.*e);
+  float h=a.x; vec2 g=vec2(gx.x,gy.x)/(2.*e)*sure;
   vec3 n=normalize(vec3(-g*34.,1.)); vec3 l=normalize(vec3(.5,-.62,.62));
-  float key=max(dot(n,l),0.), glow=.5+.5*h;
-  float fine=noise(P/5.+a*3.)*.5+noise(P/13.-a*4.)*.5;
-  float core=smoothstep(.75,.15,m);
-  float tone=.06+.50*pow(glow,2.6)+.30*pow(key,2.2)*(.25+.75*glow)+.05*fine*(.4+glow)-.16*core;
+  float key=max(dot(n,l),0.), glow=clamp(.5+.46*h,0.,1.);
+  float fine=noise(P/5.)*.4+noise(P/17.)*.6;
+  float tone=.17+.36*pow(glow,1.9)+.22*pow(key,2.2)*(.3+.7*glow)+.022*fine*(.4+glow);
   tone*=.16+1.05*smoothstep(980.,60.,length((P-vec2(820.,330.))*vec2(.8,1.)));
   tone+=.16*exp(-pow((edge-9.)/7.,2.))+.05*exp(-edge*edge/2600.);   // liquid climbing the glass
   float out_=.035+.02*noise(P/300.); float rim=.30*exp(-pow((edge+22.)/5.,2.))+.10*exp(-pow((edge+46.)/12.,2.));
   float dir=.35+.65*max(dot(normalize(c),normalize(vec2(-.55,-.8))),0.);
   tone=mix(tone,out_+rim*dir,wall);
-  float i=.015+.95*(1.-exp(-1.55*tone))+(grain(gl_FragCoord.xy)-.5)/120.+(hash(gl_FragCoord.xy*.37)-.5)*.018;
+  float i=.015+.95*(1.-exp(-1.35*tone))+(grain(gl_FragCoord.xy)-.5)/120.+(hash(gl_FragCoord.xy*.37)-.5)*.014;
   float w=smoothstep(-.55,.75,a.y)*(1.-wall);
   o=vec4(mix(texture(uCool,vec2(i,.5)).rgb,texture(uWarm,vec2(i,.5)).rgb,w),1); }`);
   let W, H, sw, n = -1, clock = 0, seen = null;

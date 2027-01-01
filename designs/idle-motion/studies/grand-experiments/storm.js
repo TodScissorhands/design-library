@@ -9,10 +9,9 @@
  * storm-start.webp, storm-goal.webp and storm-wind.png, which weather-seed.c made with the same rules.
  */
 const STORM = { DW: 2048, DH: 1024, NX: 512, NY: 256, KEY: 0.5, DT: 0.02 };
-// The colours of the picture, and each metal on its own. Cool is the high cloud, warm is the deep.
+// The colours of the picture. Cool is the high cloud, warm is the deep.
 const STORM_INK = {
   juno: { cool: ["#ECEBEF", "#A6A9B6", "#525D70", "#10161F"], warm: ["#F1E8D8", "#BBA690", "#6E5A52", "#18131A"] },
-  duo: { cool: METALS.steel, warm: METALS.bronze },
   // Places and weathers, none of them metals.
   spice: { cool: ["#F3DFC0", "#CE9A62", "#7E4A2B", "#1D100C"], warm: ["#F0B98A", "#B65A32", "#64261A", "#160A0B"] },
   neptune: { cool: ["#DDEBF2", "#7FAFC9", "#2D5F86", "#081726"], warm: ["#D5E6DD", "#6DA39B", "#255A5E", "#07181D"] },
@@ -20,6 +19,8 @@ const STORM_INK = {
   dusk: { cool: ["#E9E0EE", "#A795BC", "#574A75", "#14101F"], warm: ["#F6DCCB", "#CF917F", "#7C4450", "#1B0E18"] },
   bone: { cool: ["#F1ECE2", "#BDB4A6", "#6B645C", "#171514"], warm: ["#EEDCC6", "#B89A80", "#6A5143", "#171010"] },
   ember: { cool: ["#D9D2CF", "#857E80", "#3E3A40", "#0D0C10"], warm: ["#FFD3A1", "#DB7A3C", "#7E2B1C", "#14080A"] },
+  // For Dish alone: deep teal against a dull rose.
+  lagoon: { cool: ["#B9CFC6", "#5F8C8A", "#234B55", "#0A161C"], warm: ["#D9B79C", "#9A6558", "#4C2C3A", "#140D16"] },
 };
 
 function createStorm(canvas, metal, assets) {
