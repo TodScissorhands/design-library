@@ -21,6 +21,12 @@ def light(c,g,p=.75,lo=.03,hi=.88,veil=.0,shade=None):
         if shade: t=t*shade(*place(d))
         return metal(c,t,lo,hi)
     return f
+def night(c,g,p,lo,hi):
+    """The same tracks on dark paper: the folds hold a little light, and the mist between them stays."""
+    def f(L,s):
+        from stills import blur
+        t=film(sum(l[...,0] for l in L),g,p); return metal(c,.7*t+.3*blur(t,72*s),lo,hi)
+    return f
 def ink(c,g,p=.75,lo=.06,hi=.93,shade=None):
     """Tracks laid down as ink on pale paper, as Heller printed them."""
     def f(L,s):
@@ -54,3 +60,4 @@ SCENES={
    sheets=lambda N,X,Y:[dict(ground=(.0125*N(95,51)+.01*N(420,52))*steps(600,5200,Y),source=pool(line(-600,-500,18600,-500,92,88),11200,3600),jitter=.002)],
    tone=floor_tone(GRAPHITE,834)),
 }
+SCENES['mist-dark']=dict(SCENES['mist'],tone=night(GRAPHITE,.3,.8,.05,.69))
