@@ -1,14 +1,21 @@
-# Grand experiments, round one
+# Grand experiments, round two
 
-1 January 2027. Three moving pieces made from the "grand" references. Studies, not finished styles, and not in Clio. Serve this folder over HTTP and open `index.html`; Storm loads files, so opening it straight from disk won't work.
+1 January 2027. Moving pieces made from the "grand" references. Studies, not finished styles, and not in Clio. Serve this folder over HTTP and open `index.html`; Storm loads files, so opening it straight from disk won't work.
 
 | Piece | From | How it is made |
 |---|---|---|
-| **Storm** | Juno's picture of Jupiter | Two-dimensional turbulence on a small grid, twice a second in a worker. Three dyes are carried by that wind on the graphics card and lit as cloud |
-| **Branches** | Branched flow, as in Eric Heller's prints | 6,000 rays followed over slightly uneven ground every two seconds. Rays glide between the results |
-| **Plates** | Widmanstätten patterns and Piranesi | Crystal plates in four directions, drawn once. Each direction returns the light differently as the light turns |
+| **Storm** | Juno's picture of Jupiter | Two-dimensional turbulence with jets, in a worker. Three dyes ride that wind on the graphics card. They are cut into three cloud decks that shade each other, and a still sheet of fine texture is drawn through the same wind |
+| **Dish** | The Belousov-Zhabotinsky reaction | The complex Ginzburg-Landau equation on a 384 x 240 grid, slowly stirred, six steps a second |
+| **Plates** | Widmanstätten patterns and Piranesi | Crystal plates at four depths, drawn once. The view drifts, the light turns, and only the middle distance is in focus |
 
-Learned: sharpening the dyes as they are carried turns cloud into agate after a minute or two. With none, and a slow refresh from a fixed source, Storm stays soft for as long as it runs.
+`delta.js` (Branches, moving branched flow) was dropped from the page. Sasmit wants branched flow as stills.
+
+Learned:
+
+- Sharpening the dyes as they are carried turns cloud into agate after a minute or two. Keep the simulation soft and make the edges when drawing.
+- Same-sized round swirls with soft rings look like a petri dish. Jets, calm areas and layers that cast shadows look like a planet.
+- Left alone, the folds melt into a few great blobs. Two sets of swirls sliding past each other keep stirring the air, and its strength is topped up evenly. It was checked to sixteen minutes of simulated time: the folds stay, a little softer than at the start.
+- Detail finer than the simulation can come from a fixed texture carried through two drifts that take turns.
 
 To become Clio styles they still need a speed test on a real graphics card, settling after three minutes and the other rules in [DESIGN.md](../../DESIGN.md). Storm's world repeats every 2048 units across and 1024 down, which a very large window would show.
 

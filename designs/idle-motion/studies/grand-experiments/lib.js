@@ -101,7 +101,7 @@ function openGL(canvas) {
     },
     fill() { gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLES, 0, 3); },
     ramp: null,
-    setMetal(m) { G.ramp = G.ramp || G.texture(512, 1, gl.RGBA8); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 1, gl.RGBA, gl.UNSIGNED_BYTE, rampPixels(METALS[m])); },
+    setMetal(m) { G.ramp = G.ramp || G.texture(512, 1, gl.RGBA8); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 1, gl.RGBA, gl.UNSIGNED_BYTE, rampPixels(METALS[m] || STORM_INK[m].cool)); },
   };
   return G;
 }

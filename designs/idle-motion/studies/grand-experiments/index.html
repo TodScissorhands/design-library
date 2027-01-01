@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Grand idle art, round one</title>
-<meta name="claude:search" content="Three moving pieces for an idle screen: a simulated storm seen from orbit in the colours of a Juno picture of Jupiter, thousands of rays gathering into branches, and the crystal plates of an iron meteorite at wall size. Change the colour or metal, speed each one up, or view it full screen. Generative WebGL art.">
+<title>Grand idle art, round two</title>
+<meta name="claude:search" content="Three moving pieces for an idle screen: a simulated storm seen from orbit beside the Juno picture of Jupiter it follows, a spiralling chemical reaction in a huge glass dish, and the crystal plates of an iron meteorite at building size. Change the colour and the speed, slide the photo over the art, or view it full screen. Generative WebGL art.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#131c2b;--ink:#e4e4ec;--mid:#9ba5b8}
@@ -25,7 +25,13 @@ button{font:inherit;color:inherit;background:transparent;border:1px solid color-
 button:hover{border-color:var(--ink)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-figure{margin:22px 0 0}figure img{display:block;width:100%;max-width:420px;height:auto}figcaption{font-size:14px;color:var(--mid);margin-top:8px;max-width:420px}
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.line{position:absolute;inset-block:0;width:2px;margin-left:-1px;background:#fff;opacity:.75;pointer-events:none}
+.art input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:ew-resize}
+.art input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:rgb(255 255 255/.7);border:0}
+.art input::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:rgb(255 255 255/.7);border:0}
+[hidden]{display:none!important}
+label{display:flex;gap:14px;align-items:center;min-height:44px;margin-top:10px}input[type=range]{accent-color:var(--mid);flex:0 1 260px;height:44px}.credit{font-size:14px;color:var(--mid)}
 footer{background:#18202a;color:#d6dee6;padding:44px 24px 72px}footer>div{max-width:1240px;margin:auto;display:grid;gap:18px 56px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media(max-width:760px){.cap,footer>div{grid-template-columns:minmax(0,1fr);padding-inline:0}.cap{padding-inline:16px}footer{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -36,33 +42,32 @@ footer{background:#18202a;color:#d6dee6;padding:44px 24px 72px}footer>div{max-wi
 <footer><div>
   <div><h2>What is behind them</h2></div>
   <div>
-    <p>Branches uses <a href="https://history.siggraph.org/artwork/eric-heller-transport-ix/">branched flow</a>, which the physicist Eric Heller turned into prints of electrons crossing uneven ground. <a href="https://www-heller.harvard.edu/branched-flow">The same thing is studied in the ocean</a>, where it can lead to freak waves.</p>
+    <p>Dish follows the <a href="https://en.wikipedia.org/wiki/Belousov%E2%80%93Zhabotinsky_reaction">Belousov-Zhabotinsky reaction</a>, a real mixture that keeps changing colour in spirals when it is poured thin. Here it is a well-known simplified equation for that kind of reaction, not the chemistry itself.</p>
     <p>Plates starts from <a href="https://www.amnh.org/exhibitions/permanent/meteorites/building-planets/iron-crystals">the crystals in iron meteorites</a>, which need millions of years of cooling inside a small planet.</p>
-    <p>I also tried a blade of daylight crossing a vast concrete hall, and dropped it. It was too close to the Hall you already have.</p>
   </div>
 </div></footer>
 <script src="lib.js"></script>
 <script src="weather.js"></script>
 <script src="storm.js"></script>
-<script src="delta.js"></script>
+<script src="dish.js"></script>
 <script src="lattice.js"></script>
 <script>
 {
 const METAL = ["steel", "graphite", "silver", "bronze", "copper"].map(m => [m, m[0].toUpperCase() + m.slice(1)]);
+const PLACES = [["spice", "Spice"], ["ember", "Ember"], ["bone", "Bone"], ["dusk", "Dusk"], ["neptune", "Neptune"], ["moss", "Moss"]];
 const PIECES = [
-  { id: "storm", name: "Storm", open: "juno", inks: [["juno", "As photographed"], ["duo", "Steel and bronze"], ...METAL], make: async (c, ink) => createStorm(c, ink, await stormAssets()),
+  { id: "storm", name: "Storm", open: "juno", rate: 2.5, inks: [["juno", "As photographed"], ...PLACES, ["duo", "Steel and bronze"], ...METAL], make: async (c, ink) => createStorm(c, ink, await stormAssets()),
     alt: "Blue-grey and cream cloud folding around a dark oval storm, seen from orbit",
-    text: `<p>Jupiter as live motion. This is a small weather simulation, not a picture being bent: the storms turn, pull cloud off each other and never repeat.</p>
-      <p>The clouds are lit as soft banks under a low sun, with the night side falling away at the lower left. My pick of the three, and in Clio I would try steel and bronze first.</p>`,
-    more: `<figure><img src="juno-reference.jpg" width="1280" height="720" alt="The Juno picture of Jupiter's folded clouds" loading="lazy"><figcaption>The picture it follows. <a href="https://www.jpl.nasa.gov/images/pia22944-dramatic-jupiter/">NASA/JPL-Caltech</a>/SwRI/MSSS, processed by Kevin M. Gill, CC BY.</figcaption></figure>` },
-  { id: "branches", name: "Branches", open: "steel", inks: METAL, make: async (c, ink) => createDelta(c, ink),
-    alt: "Fine threads gathering into broad translucent folds that fan out from the upper right",
-    text: `<p>Six thousand rays cross ground that is almost flat. The slight bumps alone gather them into folds, and the folds sway as the ground does.</p>
-      <p>The closest to Hair, but you can't tell whether it is a wing, a cloth or a river delta. It is the calmest of the three.</p>` },
-  { id: "plates", name: "Plates", open: "steel", inks: METAL, make: async (c, ink) => createLattice(c, ink),
-    alt: "Enormous crossed metal beams over finer and finer ones, in low light",
-    text: `<p>Meteorite crystal at the size of a building, with something of Piranesi's prisons. Nothing moves but the light: as it turns, one direction of plates comes up out of the dark and another goes under.</p>
-      <p>The brutalist one, and the least finished. It depicts more than it suggests, and can read as scaffolding.</p>` },
+    text: `<p>Rebuilt after measuring it against the photo. The clouds now lie in three decks, each with a lip and a thin shadow on the one below. Fine texture is drawn through the wind, and some areas stay calm while others are torn up.</p>
+      <p>Press Compare with the photo, then drag the line across the picture. The photo still has more tiny detail, and I stopped short of it on purpose so that it stays soft on the eyes.</p>`,
+    more: `<p class="credit">Photo: <a href="https://www.jpl.nasa.gov/images/pia22944-dramatic-jupiter/">NASA/JPL-Caltech</a>/SwRI/MSSS, processed by Kevin M. Gill, CC BY.</p>` },
+  { id: "dish", name: "Dish", open: "ember", rate: 1, inks: [...PLACES, ["juno", "Jupiter"], ["duo", "Steel and bronze"], ...METAL], make: async (c, ink) => createDish(c, ink),
+    alt: "Glowing bands curling into spirals inside the rim of a huge glass dish",
+    text: `<p>The petri dish, on purpose this time. Two chemicals keep turning into each other, so bands travel outward from slow spirals and never settle. You see one side of the glass, and the rest is outside the window.</p>
+      <p>The boldest of the three. Its bands move at an even pace, so check that it never makes you count.</p>` },
+  { id: "plates", name: "Plates", open: "steel", rate: 1, inks: [...METAL, ...PLACES.filter(([k]) => k === "bone" || k === "spice")], make: async (c, ink) => createLattice(c, ink),
+    alt: "Enormous crossed metal beams over finer and finer ones, in haze and low light",
+    text: `<p>Now clearly moving: the view drifts, so near beams slide over far ones, and the light turns about two and a half times faster. Only the middle distance is in focus. The nearest beams and the depths are soft, with haze between them.</p>` },
 ];
 
 async function stormAssets() {
@@ -80,25 +85,25 @@ async function pixels16(url) {
   const b = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   const c = document.createElement("canvas"); c.width = b.width; c.height = b.height; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(b, 0, 0);
   const d = g.getImageData(0, 0, b.width, b.height).data, out = new Float32Array(b.width * b.height);
-  for (let i = 0; i < out.length; i++) out[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 65535 * 16 - 8;
+  for (let i = 0; i < out.length; i++) out[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 65535 * 20 - 10;
   return out;
 }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.getElementById("main").innerHTML = PIECES.map(p => `
   <section id="${p.id}">
-    <div class="art"><canvas role="img" aria-label="${p.alt}"></canvas></div>
+    <div class="art"><canvas role="img" aria-label="${p.alt}"></canvas>${p.id === "storm" ? `<img class="photo" src="juno-reference.jpg" alt="The Juno picture of Jupiter's folded clouds"><i class="line"></i><input id="storm-photo" type="range" min="0" max="100" step="0.1" value="0" aria-label="How much of the photo to show" hidden>` : ""}</div>
     <div class="cap"><div><h2>${p.name}</h2>${p.text}</div>
       <div><div class="tools" role="group" aria-label="Colour">${p.inks.map(([k, n]) => `<button id="${p.id}-${k}" data-ink="${k}">${n}</button>`).join("")}</div>
-      <div class="tools"><button id="${p.id}-hold" class="hold"></button><button id="${p.id}-fast" class="fast" aria-pressed="false">Four times faster</button><button id="${p.id}-full" class="full">Full screen</button></div>${p.more || ""}</div></div>
+      <div class="tools"><button id="${p.id}-hold" class="hold"></button><button id="${p.id}-full" class="full">Full screen</button>${p.id === "storm" ? `<button id="storm-compare" aria-pressed="false">Compare with the photo</button>` : ""}</div><label for="${p.id}-speed">Speed <input id="${p.id}-speed" class="speed" type="range" min="0.25" max="6" step="0.25" value="${p.rate}"><output></output></label>${p.more || ""}</div></div>
   </section>`).join("");
 
 const shade = (hex, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 for (const p of PIECES) {
   const el = document.getElementById(p.id), $ = s => el.querySelector(s);
-  Object.assign(p, { el, box: $(".art"), canvas: $("canvas"), t: 0, near: false, held: still, rate: 1, dirty: true, size: "", ink: p.open });
+  Object.assign(p, { el, box: $(".art"), canvas: $("canvas"), t: 0, near: false, held: still, dirty: true, size: "", ink: p.open });
   const paint = () => {
-    const c = (typeof STORM_INK !== "undefined" && p.id === "storm" && STORM_INK[p.ink]?.cool) || METALS[p.ink];
+    const c = STORM_INK[p.ink]?.cool || METALS[p.ink];
     // Silver's own dark is too light for a page to sit on, and its text would fade into it.
     el.style.setProperty("--bg", p.ink === "silver" ? shade(c[3], 0.75) : c[3]); el.style.setProperty("--ink", c[0]); el.style.setProperty("--mid", c[1]); el.style.color = c[0];
     for (const b of el.querySelectorAll("[data-ink]")) b.setAttribute("aria-pressed", b.dataset.ink === p.ink);
@@ -107,7 +112,15 @@ for (const p of PIECES) {
   paint(); label();
   el.addEventListener("click", e => { const k = e.target.dataset?.ink; if (k) { p.ink = k; paint(); p.art?.setMetal(k); p.dirty = true; } });
   $(".hold").onclick = () => { p.held = !p.held; label(); };
-  $(".fast").onclick = e => { p.rate = p.rate === 1 ? 4 : 1; e.target.setAttribute("aria-pressed", p.rate === 4); };
+  const speed = $(".speed"), say = () => { p.rate = +speed.value; speed.nextElementSibling.textContent = `${p.rate}×`; };
+  speed.oninput = say; say();
+  const photo = $(".photo"), over = el.querySelector("#storm-photo");
+  if (photo) {
+    const line = $(".line"), button = $("#storm-compare");
+    const slide = () => { const on = !over.hidden; photo.hidden = line.hidden = !on; photo.style.clipPath = `inset(0 ${100 - over.value}% 0 0)`; line.style.left = `${over.value}%`; };
+    button.onclick = () => { over.hidden = !over.hidden; over.value = 50; button.setAttribute("aria-pressed", !over.hidden); slide(); if (!over.hidden) p.box.scrollIntoView({ block: "nearest" }); };
+    over.oninput = slide; slide();
+  }
   const ask = p.box.requestFullscreen || p.box.webkitRequestFullscreen;
   if (ask) $(".full").onclick = () => Promise.resolve(ask.call(p.box)).catch(() => {}); else $(".full").hidden = true;
 }
@@ -118,7 +131,7 @@ async function begin(p) {
   p.starting = true;
   try { p.art = await p.make(p.canvas, p.ink); p.art?.setMetal(p.ink); } catch (e) { console.error(p.id, e); p.art = null; }
   if (!p.art) p.box.insertAdjacentHTML("beforeend", "<p>This browser can't draw this piece. It needs WebGL 2, with graphics acceleration turned on.</p>");
-  else if (p.id !== "storm") p.t = p.art.still;
+  else if (p.id === "plates") p.t = p.art.still;
 }
 function fit(p, now) {
   const w = p.box.clientWidth, h = p.box.clientHeight, dpr = Math.min(1.5, devicePixelRatio || 1), size = [w, h, dpr].join();
